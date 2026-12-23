@@ -1,0 +1,47 @@
+{
+  "pack_id": "EQUIPMENT_CHECK_001",
+  "version": 1,
+  "title": "Equipment Condition Check",
+
+  "steps": [
+    {
+      "id": "step_1",
+      "instruction": "Capture equipment identification",
+      "required_evidence_types": ["photo"]
+    },
+    {
+      "id": "step_2",
+      "instruction": "Inspect equipment condition",
+      "required_evidence_types": ["photo", "text"]
+    }
+  ],
+
+  "fields": [
+    {
+      "id": "equipment_name",
+      "label": "Equipment Name",
+      "type": "text",
+      "required": true
+    },
+    {
+      "id": "temperature",
+      "label": "Equipment Temperature",
+      "type": "number",
+      "required": true,
+      "unit": "C"
+    }
+  ],
+
+  "validation_rules": [],
+  "calculations": [],
+
+  "escalation_triggers": [
+    {
+      "id": "high_temperature",
+      "field": "temperature",
+      "operator": "greater_than",
+      "value": 80,
+      "message": "Equipment temperature is too high"
+    }
+  ]
+}

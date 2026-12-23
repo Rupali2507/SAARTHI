@@ -1,0 +1,67 @@
+{
+  "pack_id": "SERVICE_VISIT_001",
+  "version": 1,
+  "title": "Basic Equipment Service Visit",
+
+  "steps": [
+    {
+      "id": "step_1",
+      "instruction": "Inspect the equipment physically",
+      "required_evidence_types": ["photo"]
+    },
+    {
+      "id": "step_2",
+      "instruction": "Check the power supply",
+      "required_evidence_types": ["photo", "number"]
+    },
+    {
+      "id": "step_3",
+      "instruction": "Record the equipment condition",
+      "required_evidence_types": ["text", "photo"]
+    }
+  ],
+
+  "fields": [
+    {
+      "id": "equipment_id",
+      "label": "Equipment ID",
+      "type": "text",
+      "required": true
+    },
+    {
+      "id": "voltage",
+      "label": "Measured voltage",
+      "type": "number",
+      "required": true,
+      "unit": "V"
+    },
+    {
+      "id": "condition",
+      "label": "Equipment condition",
+      "type": "text",
+      "required": true
+    }
+  ],
+
+  "validation_rules": [
+    {
+      "id": "voltage_range",
+      "field": "voltage",
+      "operator": "between",
+      "value": [200, 250],
+      "message": "Voltage is outside the acceptable range"
+    }
+  ],
+
+  "calculations": [],
+
+  "escalation_triggers": [
+    {
+      "id": "low_voltage",
+      "field": "voltage",
+      "operator": "less_than",
+      "value": 180,
+      "message": "Voltage is critically low"
+    }
+  ]
+}
