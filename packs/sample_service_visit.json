@@ -64,4 +64,48 @@
       "message": "Voltage is critically low"
     }
   ]
+  ,
+"supplied_assets": [
+  {
+    "id": "asset_1",
+    "type": "document",
+    "file_path": "assets/service_visit/job_card.pdf",
+    "description": "Reference job card for the service visit"
+  },
+  {
+    "id": "asset_2",
+    "type": "photo",
+    "file_path": "assets/service_visit/equipment_reference.jpg",
+    "step_id": "step_1",
+    "description": "Reference photograph showing the equipment"
+  }
+]
+,
+"terminology": [
+  {
+    "term": "voltage",
+    "translations": {
+      "en": "Voltage",
+      "hi": "वोल्टेज",
+      "hinglish": "Bijli ka voltage"
+    },
+    "unit": "V"
+  },
+  {
+    "term": "equipment_condition",
+    "translations": {
+      "en": "Equipment condition",
+      "hi": "उपकरण की स्थिति",
+      "hinglish": "Equipment ki condition"
+    }
+  },
+  {
+    "term": "inspection",
+    "translations": {
+      "en": "Inspection",
+      "hi": "निरीक्षण",
+      "hinglish": "Jaanch"
+    }
+  }
+]
 }
