@@ -22,7 +22,7 @@ def client(monkeypatch):
             yield session
 
     app.dependency_overrides[get_session] = override_get_session
-    monkeypatch.setattr("api.app.main.create_db_and_tables", lambda: None)
+
     with TestClient(app) as test_client:
         yield test_client
 

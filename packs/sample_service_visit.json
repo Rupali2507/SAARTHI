@@ -20,7 +20,8 @@
       "instruction": "Record the equipment condition",
       "required_evidence_types": ["text", "photo"],
       "after": ["step_2"]
-    }
+    },
+    { "id": "step_4", "instruction": "Add any extra notes", "mandatory": false, "required_evidence_types": ["text"] }
   ],
 
   "fields": [

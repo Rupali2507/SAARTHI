@@ -1,28 +1,28 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 
 from api.app.api.task_pack import router as task_pack_router
 from api.app.api.task_session import router as task_session_router
 from api.app.api.worker import router as worker_router
-from api.app.core.database import create_db_and_tables
 
-app = FastAPI(
-    title="SAARTHI API",
-    description="AI-powered field task execution and verification system",
-    version="1.0.0",
-)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Tables come from Alembic migrations now: run `alembic upgrade head`.
+    yield
+
+
+app = FastAPI(title="SAARTHI API", version="1.0.0", lifespan=lifespan)
+
 app.include_router(worker_router)
 app.include_router(task_pack_router)
 app.include_router(task_session_router)
 
 
-@app.on_event("startup")
-def on_startup():
-    create_db_and_tables()
-
-
 @app.get("/")
 def root():
-    return {"message": "Welcome to SAARTHI API"}
+    return {"message": "SAARTHI API is running"}
 
 
 @app.get("/health")

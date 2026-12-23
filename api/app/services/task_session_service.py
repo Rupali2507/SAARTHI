@@ -1,38 +1,102 @@
+import json
 from datetime import UTC, datetime
 
 from sqlmodel import Session, select
 
-from api.app.models import TaskPack, TaskSession, Worker
+from api.app.models import AuditLog, StepStatus, TaskPack, TaskSession, Worker
+from api.app.schemas.task_session import ProgressRead, StepStatusRead, TaskSessionDetail
+from api.app.services.step_rules import (
+    DONE_STATES,
+    MoveError,
+    StepInfo,
+    StepState,
+    blocking_steps,
+    check_move,
+    count_progress,
+    current_step_id,
+)
+
+
+def add_audit_log(
+    session: Session, task_session_id: int, event_type: str, description: str
+):
+    session.add(
+        AuditLog(
+            task_session_id=task_session_id,
+            event_type=event_type,
+            description=description,
+        )
+    )
+
+
+def steps_from_pack(task_pack: TaskPack) -> list[StepInfo]:
+    """Read the checklist steps out of the pack that was saved in the database."""
+    definition = json.loads(task_pack.definition_json)
+    return [
+        StepInfo(
+            id=step["id"],
+            mandatory=step.get("mandatory", True),
+            after=step.get("after", []),
+        )
+        for step in definition["steps"]
+    ]
+
+
+def load_step_rows(session: Session, task_session_id: int) -> dict[str, StepStatus]:
+    rows = session.exec(
+        select(StepStatus).where(StepStatus.task_session_id == task_session_id)
+    ).all()
+    return {row.step_id: row for row in rows}
+
+
+def work_out_session_status(steps: list[StepInfo], states: dict[str, StepState]) -> str:
+    """The session status always comes from the steps. The app never sets it."""
+    if all(state == StepState.pending for state in states.values()):
+        return "created"
+
+    if any(
+        state in (StepState.needs_attention, StepState.escalated)
+        for state in states.values()
+    ):
+        return "blocked"
+
+    if all(states[step.id] in DONE_STATES for step in steps if step.mandatory):
+        return "ready_for_review"
+
+    return "in_progress"
 
 
 def create_task_session(worker_id: int, pack_id: str, version: int, session: Session):
     worker = session.get(Worker, worker_id)
-
     if not worker or not worker.is_active:
         raise ValueError("Worker not found or inactive")
 
-    statement = select(TaskPack).where(
-        TaskPack.pack_id == pack_id,
-        TaskPack.version == version,
-        TaskPack.is_active == True,
-    )
-
-    task_pack = session.exec(statement).first()
-
+    task_pack = session.exec(
+        select(TaskPack).where(
+            TaskPack.pack_id == pack_id,
+            TaskPack.version == version,
+            TaskPack.is_active == True,
+        )
+    ).first()
     if not task_pack:
-        raise ValueError("Task pack not found or inactive")
+        raise ValueError("Task pack not found")
 
     task_session = TaskSession(
-        worker_id=worker.id,
+        worker_id=worker_id,
         task_pack_id=task_pack.id,
-        status="in_progress",
-        started_at=datetime.now(UTC),
+        status="created",
     )
-
     session.add(task_session)
+    session.flush()  # gives the session an id before we use it below
+
+    for step in steps_from_pack(task_pack):
+        session.add(StepStatus(task_session_id=task_session.id, step_id=step.id))
+
+    add_audit_log(
+        session, task_session.id, "session_created", f"Started {pack_id} v{version}"
+    )
     session.commit()
     session.refresh(task_session)
-
     return task_session
 
 
@@ -41,6 +105,97 @@ def get_task_session(session_id: int, session: Session):
 
 
 def get_worker_sessions(worker_id: int, session: Session):
-    statement = select(TaskSession).where(TaskSession.worker_id == worker_id)
+    return session.exec(
+        select(TaskSession).where(TaskSession.worker_id == worker_id)
+    ).all()
 
-    return session.exec(statement).all()
+
+def get_session_detail(session_id: int, session: Session) -> TaskSessionDetail:
+    task_session = session.get(TaskSession, session_id)
+    if not task_session:
+        raise ValueError("Task session not found")
+
+    task_pack = session.get(TaskPack, task_session.task_pack_id)
+    steps = steps_from_pack(task_pack)
+    rows = load_step_rows(session, session_id)
+    states = {step.id: StepState(rows[step.id].state) for step in steps}
+
+    step_list = []
+    for step in steps:
+        waiting_for = blocking_steps(steps, step.id, states)
+        row = rows[step.id]
+        step_list.append(
+            StepStatusRead(
+                step_id=step.id,
+                state=row.state,
+                mandatory=step.mandatory,
+                locked=bool(waiting_for),
+                locked_by=waiting_for,
+                reason=row.reason,
+                updated_at=row.updated_at,
+            )
+        )
+
+    return TaskSessionDetail(
+        id=task_session.id,
+        worker_id=task_session.worker_id,
+        task_pack_id=task_session.task_pack_id,
+        status=task_session.status,
+        started_at=task_session.started_at,
+        completed_at=task_session.completed_at,
+        current_step_id=current_step_id(steps, states),
+        progress=ProgressRead(**count_progress(steps, states)),
+        steps=step_list,
+    )
+
+
+def move_step(
+    session_id: int,
+    step_id: str,
+    new_state: StepState,
+    reason: str | None,
+    session: Session,
+) -> TaskSessionDetail:
+    """Move one step to a new state, if the rules allow it."""
+    task_session = session.get(TaskSession, session_id)
+    if not task_session:
+        raise ValueError("Task session not found")
+
+    if task_session.status == "submitted":
+        raise MoveError(
+            409, "session_closed", "This session has already been submitted"
+        )
+
+    task_pack = session.get(TaskPack, task_session.task_pack_id)
+    steps = steps_from_pack(task_pack)
+    rows = load_step_rows(session, session_id)
+
+    if step_id not in rows:
+        raise ValueError(f"Step '{step_id}' is not part of this session")
+
+    states = {step.id: StepState(rows[step.id].state) for step in steps}
+
+    check_move(steps, step_id, new_state, reason, states)  # raises MoveError if refused
+
+    old_state = states[step_id]
+    row = rows[step_id]
+    row.state = new_state.value
+    row.reason = reason.strip() if reason else None
+    row.updated_at = datetime.now(UTC)
+    session.add(row)
+
+    states[step_id] = new_state
+    task_session.status = work_out_session_status(steps, states)
+    if task_session.started_at is None:
+        task_session.started_at = datetime.now(UTC)
+    session.add(task_session)
+
+    add_audit_log(
+        session,
+        session_id,
+        "step_moved",
+        f"{step_id}: {old_state.value} -> {new_state.value}",
+    )
+    session.commit()
+
+    return get_session_detail(session_id, session)

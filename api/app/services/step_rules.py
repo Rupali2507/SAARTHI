@@ -130,3 +130,39 @@ def check_move(
                 "reason_required",
                 "Please give a reason for skipping (at least 3 characters).",
             )
+
+
+def current_step_id(steps: list[StepInfo], states: dict[str, StepState]) -> str | None:
+    """The step the worker should be on now.
+
+    That is the active step, or else the first mandatory step (in checklist order)
+    that is still pending and not locked. None when there is nothing left to start.
+    """
+    for step in steps:
+        if states[step.id] == StepState.active:
+            return step.id
+
+    for step in steps:
+        if (
+            step.mandatory
+            and states[step.id] == StepState.pending
+            and not blocking_steps(steps, step.id, states)
+        ):
+            return step.id
+
+    return None
+
+
+def count_progress(
+    steps: list[StepInfo], states: dict[str, StepState]
+) -> dict[str, int]:
+    """How far along the checklist is."""
+    captured = sum(1 for step in steps if states[step.id] == StepState.captured)
+    mandatory_pending = sum(
+        1 for step in steps if step.mandatory and states[step.id] != StepState.captured
+    )
+    return {
+        "captured": captured,
+        "total": len(steps),
+        "mandatory_pending": mandatory_pending,
+    }

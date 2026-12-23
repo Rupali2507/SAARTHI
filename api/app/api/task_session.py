@@ -1,37 +1,85 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlmodel import Session
+from sqlmodel import Session, select
 
 from api.app.core.database import get_session
-from api.app.schemas.task_session import TaskSessionCreate, TaskSessionRead
+from api.app.models import AuditLog
+from api.app.schemas.task_session import (
+    StepMove,
+    TaskSessionCreate,
+    TaskSessionDetail,
+    TaskSessionRead,
+)
+from api.app.services.step_rules import MoveError
 from api.app.services.task_session_service import (
     create_task_session,
-    get_task_session,
+    get_session_detail,
     get_worker_sessions,
+    move_step,
 )
 
 router = APIRouter(prefix="/task-sessions", tags=["Task Sessions"])
 
 
-@router.post("/", response_model=TaskSessionRead)
+@router.post("/", response_model=TaskSessionDetail)
 def start_task_session(
     data: TaskSessionCreate, session: Session = Depends(get_session)
 ):
     try:
-        return create_task_session(data.worker_id, data.pack_id, data.version, session)
+        task_session = create_task_session(
+            data.worker_id, data.pack_id, data.version, session
+        )
+        return get_session_detail(task_session.id, session)
     except ValueError as error:
         raise HTTPException(status_code=404, detail=str(error))
 
 
 @router.get("/worker/{worker_id}", response_model=list[TaskSessionRead])
-def read_worker_sessions(worker_id: int, session: Session = Depends(get_session)):
+def list_worker_sessions(worker_id: int, session: Session = Depends(get_session)):
     return get_worker_sessions(worker_id, session)
 
 
-@router.get("/{session_id}", response_model=TaskSessionRead)
+@router.get("/{session_id}", response_model=TaskSessionDetail)
 def read_task_session(session_id: int, session: Session = Depends(get_session)):
-    task_session = get_task_session(session_id, session)
+    try:
+        return get_session_detail(session_id, session)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error))
 
-    if not task_session:
-        raise HTTPException(status_code=404, detail="Task session not found")
 
-    return task_session
+@router.post("/{session_id}/steps/{step_id}/move", response_model=TaskSessionDetail)
+def move_task_step(
+    session_id: int,
+    step_id: str,
+    move: StepMove,
+    session: Session = Depends(get_session),
+):
+    try:
+        return move_step(session_id, step_id, move.state, move.reason, session)
+    except MoveError as error:
+        raise HTTPException(
+            status_code=error.status_code,
+            detail={
+                "code": error.code,
+                "message": error.message,
+                "details": error.details,
+            },
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error))
+
+
+@router.get("/{session_id}/timeline")
+def read_timeline(session_id: int, session: Session = Depends(get_session)):
+    entries = session.exec(
+        select(AuditLog)
+        .where(AuditLog.task_session_id == session_id)
+        .order_by(AuditLog.id)
+    ).all()
+    return [
+        {
+            "event_type": entry.event_type,
+            "description": entry.description,
+            "created_at": entry.created_at,
+        }
+        for entry in entries
+    ]
