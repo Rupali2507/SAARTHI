@@ -67,7 +67,7 @@ SAARTHI/
 ### 1. Clone the Repository
 
 ```bash
-git clone <repository-url>
+git clone https://github.com/Rupali2507/SAARTHI
 cd SAARTHI
 ```
 
