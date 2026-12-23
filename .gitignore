@@ -1,0 +1,65 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.so
+.Python
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Uploads and generated files
+uploads/
+storage/
+outputs/
+temp/
+
+# ML models and datasets
+*.pt
+*.pth
+*.onnx
+*.bin
+*.safetensors
+datasets/
+models/
+
+# Testing and coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Python tools
+.ruff_cache/
+.mypy_cache/
+
+# Next.js
+node_modules/
+.next/
+out/
+dist/
+
+# Build artifacts
+build/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
