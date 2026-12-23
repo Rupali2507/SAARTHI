@@ -33,7 +33,7 @@ temp/
 *.bin
 *.safetensors
 datasets/
-models/
+
 
 # Testing and coverage
 .pytest_cache/

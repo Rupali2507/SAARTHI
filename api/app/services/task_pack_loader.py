@@ -5,7 +5,6 @@ from pydantic import ValidationError
 
 from api.app.schemas.task_pack import TaskPackSchema
 
-
 PACKS_DIR = Path(__file__).resolve().parents[3] / "packs"
 
 
@@ -15,24 +14,18 @@ def load_task_pack(file_path: Path) -> TaskPackSchema:
             data = json.load(file)
 
     except json.JSONDecodeError as error:
-        raise ValueError(
-            f"Invalid JSON in {file_path.name}: {error}"
-        ) from error
+        raise ValueError(f"Invalid JSON in {file_path.name}: {error}") from error
 
     try:
         return TaskPackSchema.model_validate(data)
 
     except ValidationError as error:
-        raise ValueError(
-            f"Invalid task pack in {file_path.name}:\n{error}"
-        ) from error
+        raise ValueError(f"Invalid task pack in {file_path.name}:\n{error}") from error
 
 
 def load_all_task_packs() -> list[TaskPackSchema]:
     if not PACKS_DIR.exists():
-        raise FileNotFoundError(
-            f"Task packs directory not found: {PACKS_DIR}"
-        )
+        raise FileNotFoundError(f"Task packs directory not found: {PACKS_DIR}")
 
     pack_files = sorted(PACKS_DIR.glob("*.json"))
 

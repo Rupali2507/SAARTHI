@@ -1,16 +1,11 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlmodel import Session, select
 
-from api.app.models import Worker, TaskPack, TaskSession
+from api.app.models import TaskPack, TaskSession, Worker
 
 
-def create_task_session(
-    worker_id: int,
-    pack_id: str,
-    version: int,
-    session: Session
-):
+def create_task_session(worker_id: int, pack_id: str, version: int, session: Session):
     worker = session.get(Worker, worker_id)
 
     if not worker or not worker.is_active:
@@ -19,7 +14,7 @@ def create_task_session(
     statement = select(TaskPack).where(
         TaskPack.pack_id == pack_id,
         TaskPack.version == version,
-        TaskPack.is_active == True
+        TaskPack.is_active == True,
     )
 
     task_pack = session.exec(statement).first()
@@ -31,7 +26,7 @@ def create_task_session(
         worker_id=worker.id,
         task_pack_id=task_pack.id,
         status="in_progress",
-        started_at=datetime.now(timezone.utc)
+        started_at=datetime.now(UTC),
     )
 
     session.add(task_session)
@@ -41,19 +36,11 @@ def create_task_session(
     return task_session
 
 
-def get_task_session(
-    session_id: int,
-    session: Session
-):
+def get_task_session(session_id: int, session: Session):
     return session.get(TaskSession, session_id)
 
 
-def get_worker_sessions(
-    worker_id: int,
-    session: Session
-):
-    statement = select(TaskSession).where(
-        TaskSession.worker_id == worker_id
-    )
+def get_worker_sessions(worker_id: int, session: Session):
+    statement = select(TaskSession).where(TaskSession.worker_id == worker_id)
 
     return session.exec(statement).all()

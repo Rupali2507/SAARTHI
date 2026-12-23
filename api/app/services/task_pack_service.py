@@ -6,13 +6,9 @@ from api.app.models import TaskPack
 from api.app.schemas.task_pack import TaskPackSchema
 
 
-def register_task_pack(
-    task_pack: TaskPackSchema,
-    session: Session
-):
+def register_task_pack(task_pack: TaskPackSchema, session: Session):
     statement = select(TaskPack).where(
-        TaskPack.pack_id == task_pack.pack_id,
-        TaskPack.version == task_pack.version
+        TaskPack.pack_id == task_pack.pack_id, TaskPack.version == task_pack.version
     )
 
     existing_pack = session.exec(statement).first()
@@ -34,7 +30,7 @@ def register_task_pack(
         pack_id=task_pack.pack_id,
         version=task_pack.version,
         title=task_pack.title,
-        definition_json=definition
+        definition_json=definition,
     )
 
     session.add(db_pack)

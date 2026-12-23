@@ -1,13 +1,8 @@
 import pytest
+from sqlmodel import Session, SQLModel, create_engine
 
-from sqlmodel import SQLModel, Session, create_engine
-
-from api.app.models import TaskPack
 from api.app.services.task_pack_loader import load_all_task_packs
-from api.app.services.task_pack_service import (
-    register_task_pack,
-    get_all_task_packs
-)
+from api.app.services.task_pack_service import get_all_task_packs, register_task_pack
 
 
 @pytest.fixture
