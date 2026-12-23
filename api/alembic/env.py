@@ -14,7 +14,14 @@ if config.config_file_name is not None:
 
 from sqlmodel import SQLModel
 
-from api.app.models import AuditLog, StepStatus, TaskPack, TaskSession, Worker  # noqa: F401
+from api.app.models import (  # noqa: F401
+    AuditLog,
+    FieldValue,
+    StepStatus,
+    TaskPack,
+    TaskSession,
+    Worker,
+)
 
 target_metadata = SQLModel.metadata
 

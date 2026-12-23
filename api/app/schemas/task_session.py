@@ -1,7 +1,8 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel
-from sqlmodel import SQLModel
+from sqlmodel import Field, SQLModel
 
 from api.app.services.step_rules import StepState
 
@@ -48,3 +49,25 @@ class TaskSessionDetail(TaskSessionRead):
     current_step_id: str | None
     progress: ProgressRead
     steps: list[StepStatusRead]
+
+
+class FieldSet(SQLModel):
+    """What the app sends to record a value. A source is always required."""
+
+    value: str | int | float
+    source_type: Literal["manual", "voice", "photo", "document"]
+    source_ref: str | None = None
+    confidence: float | None = Field(default=None, ge=0, le=1)
+
+
+class FieldRead(SQLModel):
+    field_id: str
+    label: str
+    type: str
+    required: bool
+    unit: str | None = None
+    value: str | None = None
+    source_type: str | None = None
+    source_ref: str | None = None
+    confidence: float | None = None
+    updated_at: datetime | None = None

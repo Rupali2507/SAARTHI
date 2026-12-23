@@ -4,6 +4,8 @@ from sqlmodel import Session, select
 from api.app.core.database import get_session
 from api.app.models import AuditLog
 from api.app.schemas.task_session import (
+    FieldRead,
+    FieldSet,
     StepMove,
     TaskSessionCreate,
     TaskSessionDetail,
@@ -12,9 +14,11 @@ from api.app.schemas.task_session import (
 from api.app.services.step_rules import MoveError
 from api.app.services.task_session_service import (
     create_task_session,
+    get_fields,
     get_session_detail,
     get_worker_sessions,
     move_step,
+    set_field,
     submit_session,
 )
 
@@ -101,3 +105,33 @@ def read_timeline(session_id: int, session: Session = Depends(get_session)):
         }
         for entry in entries
     ]
+
+
+@router.get("/{session_id}/fields", response_model=list[FieldRead])
+def read_fields(session_id: int, session: Session = Depends(get_session)):
+    try:
+        return get_fields(session_id, session)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error))
+
+
+@router.put("/{session_id}/fields/{field_id}", response_model=FieldRead)
+def save_field(
+    session_id: int,
+    field_id: str,
+    data: FieldSet,
+    session: Session = Depends(get_session),
+):
+    try:
+        return set_field(session_id, field_id, data, session)
+    except MoveError as error:
+        raise HTTPException(
+            status_code=error.status_code,
+            detail={
+                "code": error.code,
+                "message": error.message,
+                "details": error.details,
+            },
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error))
