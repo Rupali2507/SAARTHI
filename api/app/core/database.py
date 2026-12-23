@@ -1,8 +1,15 @@
+import os
+
 from sqlmodel import Session, SQLModel, create_engine
 
-Database_URL = "sqlite:///./saarthi.db"
+DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./saarthi.db")
+
+connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
+
 engine = create_engine(
-    Database_URL, echo=True, connect_args={"check_same_thread": False}
+    DATABASE_URL,
+    echo=False,
+    connect_args=connect_args,
 )
 
 

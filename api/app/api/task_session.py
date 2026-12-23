@@ -18,9 +18,13 @@ def start_task_session(
 ):
     try:
         return create_task_session(data.worker_id, data.pack_id, data.version, session)
-
     except ValueError as error:
         raise HTTPException(status_code=404, detail=str(error))
+
+
+@router.get("/worker/{worker_id}", response_model=list[TaskSessionRead])
+def read_worker_sessions(worker_id: int, session: Session = Depends(get_session)):
+    return get_worker_sessions(worker_id, session)
 
 
 @router.get("/{session_id}", response_model=TaskSessionRead)
@@ -31,8 +35,3 @@ def read_task_session(session_id: int, session: Session = Depends(get_session)):
         raise HTTPException(status_code=404, detail="Task session not found")
 
     return task_session
-
-
-@router.get("/worker/{worker_id}", response_model=list[TaskSessionRead])
-def read_worker_sessions(worker_id: int, session: Session = Depends(get_session)):
-    return get_worker_sessions(worker_id, session)

@@ -27,6 +27,18 @@ def test_register_task_packs(session):
 
     assert len(saved_packs) == 2
 
+    saved_service_pack = next(
+        pack for pack in saved_packs if pack.pack_id == "SERVICE_VISIT_001"
+    )
+
+    import json
+
+    definition = json.loads(saved_service_pack.definition_json)
+
+    assert len(definition["supplied_assets"]) == 2
+    assert len(definition["terminology"]) == 3
+    assert definition["terminology"][0]["translations"]["hi"] == "वोल्टेज"
+
 
 def test_duplicate_pack_updates_existing_record(session):
     task_packs = load_all_task_packs()
