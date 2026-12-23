@@ -7,6 +7,8 @@ class TaskStep(BaseModel):
     id: str
     instruction: str
     required_evidence_types: list[str] = Field(default_factory=list)
+    mandatory: bool = True  # mandatory steps cannot be skipped
+    after: list[str] = Field(default_factory=list)  # step ids that must be done first
 
 
 class TaskField(BaseModel):
@@ -54,5 +56,40 @@ class TaskPackSchema(BaseModel):
                 raise ValueError(
                     f"Asset '{asset.id}' references unknown step '{asset.step_id}'"
                 )
+
+        return self
+
+    @model_validator(mode="after")
+    def validate_step_dependencies(self):
+        step_ids = [step.id for step in self.steps]
+
+        # Every step id must be unique.
+        if len(step_ids) != len(set(step_ids)):
+            raise ValueError("Step ids must be unique")
+
+        # "after" may only point to steps that exist.
+        for step in self.steps:
+            for earlier in step.after:
+                if earlier not in step_ids:
+                    raise ValueError(
+                        f"Step '{step.id}' comes after unknown step '{earlier}'"
+                    )
+
+        # No circular dependencies. Keep removing steps whose "after" steps are
+        # already removed; if we get stuck, the steps left over depend on each other.
+        remaining = {step.id: set(step.after) for step in self.steps}
+        while remaining:
+            ready = [
+                step_id
+                for step_id, waiting_for in remaining.items()
+                if not (waiting_for & remaining.keys())
+            ]
+            if not ready:
+                raise ValueError(
+                    "Steps depend on each other in a circle: "
+                    + ", ".join(sorted(remaining))
+                )
+            for step_id in ready:
+                del remaining[step_id]
 
         return self

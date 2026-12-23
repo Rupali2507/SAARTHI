@@ -12,12 +12,14 @@
     {
       "id": "step_2",
       "instruction": "Check the power supply",
-      "required_evidence_types": ["photo", "number"]
+      "required_evidence_types": ["photo", "number"],
+      "after": ["step_1"]
     },
     {
       "id": "step_3",
       "instruction": "Record the equipment condition",
-      "required_evidence_types": ["text", "photo"]
+      "required_evidence_types": ["text", "photo"],
+      "after": ["step_2"]
     }
   ],
 
