@@ -166,3 +166,48 @@ def test_refused_move_changes_nothing(client, new_session):
     timeline = client.get(f"/task-sessions/{sid}/timeline").json()
     assert len(timeline) == 1
     assert client.get(f"/task-sessions/{sid}").json()["status"] == "created"
+
+
+def finish_all_mandatory_steps(client, sid):
+    for step in ("step_1", "step_2", "step_3"):
+        move(client, sid, step, "active")
+        move(client, sid, step, "captured")
+
+
+def test_cannot_submit_while_mandatory_steps_are_pending(client, new_session):
+    response = client.post(f"/task-sessions/{new_session['id']}/submit")
+    assert response.status_code == 409
+    detail = response.json()["detail"]
+    assert detail["code"] == "mandatory_pending"
+    assert detail["details"]["steps"] == ["step_1", "step_2", "step_3"]
+
+
+def test_cannot_submit_with_a_step_that_needs_attention(client, new_session):
+    sid = new_session["id"]
+    move(client, sid, "step_1", "active")
+    move(client, sid, "step_1", "needs_attention")
+    response = client.post(f"/task-sessions/{sid}/submit")
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "mandatory_pending"
+
+
+def test_submit_closes_the_session(client, new_session):
+    sid = new_session["id"]
+    finish_all_mandatory_steps(client, sid)
+
+    response = client.post(f"/task-sessions/{sid}/submit")
+    assert response.status_code == 200
+    assert response.json()["status"] == "submitted"
+    assert response.json()["completed_at"] is not None
+
+    # after submit nothing can change and it cannot be submitted twice
+    assert (
+        move(client, sid, "step_4", "active").json()["detail"]["code"]
+        == "session_closed"
+    )
+    assert client.post(f"/task-sessions/{sid}/submit").status_code == 409
+
+    events = [
+        e["event_type"] for e in client.get(f"/task-sessions/{sid}/timeline").json()
+    ]
+    assert events[-1] == "session_submitted"

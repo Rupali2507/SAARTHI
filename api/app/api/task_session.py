@@ -15,6 +15,7 @@ from api.app.services.task_session_service import (
     get_session_detail,
     get_worker_sessions,
     move_step,
+    submit_session,
 )
 
 router = APIRouter(prefix="/task-sessions", tags=["Task Sessions"])
@@ -55,6 +56,23 @@ def move_task_step(
 ):
     try:
         return move_step(session_id, step_id, move.state, move.reason, session)
+    except MoveError as error:
+        raise HTTPException(
+            status_code=error.status_code,
+            detail={
+                "code": error.code,
+                "message": error.message,
+                "details": error.details,
+            },
+        )
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error))
+
+
+@router.post("/{session_id}/submit", response_model=TaskSessionDetail)
+def submit_task_session(session_id: int, session: Session = Depends(get_session)):
+    try:
+        return submit_session(session_id, session)
     except MoveError as error:
         raise HTTPException(
             status_code=error.status_code,

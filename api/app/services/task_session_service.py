@@ -199,3 +199,44 @@ def move_step(
     session.commit()
 
     return get_session_detail(session_id, session)
+
+
+def submit_session(session_id: int, session: Session) -> TaskSessionDetail:
+    """Close the session for review. Only allowed when nothing is left open."""
+    task_session = session.get(TaskSession, session_id)
+    if not task_session:
+        raise ValueError("Task session not found")
+
+    if task_session.status == "submitted":
+        raise MoveError(
+            409, "session_closed", "This session has already been submitted"
+        )
+
+    task_pack = session.get(TaskPack, task_session.task_pack_id)
+    steps = steps_from_pack(task_pack)
+    rows = load_step_rows(session, session_id)
+    states = {step.id: StepState(rows[step.id].state) for step in steps}
+
+    still_open = [
+        step.id
+        for step in steps
+        if (step.mandatory and states[step.id] not in DONE_STATES)
+        or states[step.id] in (StepState.needs_attention, StepState.escalated)
+    ]
+    if still_open:
+        raise MoveError(
+            409,
+            "mandatory_pending",
+            "Some steps are not finished yet",
+            {"steps": still_open},
+        )
+
+    task_session.status = "submitted"
+    task_session.completed_at = datetime.now(UTC)
+    session.add(task_session)
+    add_audit_log(
+        session, session_id, "session_submitted", "Session submitted for review"
+    )
+    session.commit()
+
+    return get_session_detail(session_id, session)
