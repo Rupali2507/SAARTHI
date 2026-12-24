@@ -19,6 +19,7 @@ from api.app.schemas.task_session import (
     StepStatusRead,
     TaskSessionDetail,
 )
+from api.app.services.audit_chain import GENESIS_HASH, compute_hash, verify_chain
 from api.app.services.step_rules import (
     DONE_STATES,
     MoveError,
@@ -32,15 +33,45 @@ from api.app.services.step_rules import (
 
 
 def add_audit_log(
-    session: Session, task_session_id: int, event_type: str, description: str
+    session: Session,
+    task_session_id: int,
+    event_type: str,
+    description: str,
+    actor: str = "system",
 ):
-    session.add(
-        AuditLog(
-            task_session_id=task_session_id,
-            event_type=event_type,
-            description=description,
-        )
+    """Add one entry to the session's hash chain."""
+    last = session.exec(
+        select(AuditLog)
+        .where(AuditLog.task_session_id == task_session_id)
+        .order_by(AuditLog.id.desc())
+    ).first()
+
+    entry = AuditLog(
+        task_session_id=task_session_id,
+        event_type=event_type,
+        description=description,
+        actor=actor,
+        prev_hash=last.entry_hash if last else GENESIS_HASH,
     )
+    entry.entry_hash = compute_hash(entry)
+    session.add(entry)
+    session.flush()  # so the next entry in this same request sees this one
+
+
+def get_timeline(session_id: int, session: Session) -> list[AuditLog]:
+    return list(
+        session.exec(
+            select(AuditLog)
+            .where(AuditLog.task_session_id == session_id)
+            .order_by(AuditLog.id)
+        ).all()
+    )
+
+
+def check_audit_chain(session_id: int, session: Session) -> dict:
+    if not session.get(TaskSession, session_id):
+        raise ValueError("Task session not found")
+    return verify_chain(get_timeline(session_id, session))
 
 
 def steps_from_pack(task_pack: TaskPack) -> list[StepInfo]:
@@ -107,7 +138,11 @@ def create_task_session(worker_id: int, pack_id: str, version: int, session: Ses
         session.add(StepStatus(task_session_id=task_session.id, step_id=step.id))
 
     add_audit_log(
-        session, task_session.id, "session_created", f"Started {pack_id} v{version}"
+        session,
+        task_session.id,
+        "session_created",
+        f"Started {pack_id} v{version}",
+        actor=f"worker:{worker_id}",
     )
     session.commit()
     session.refresh(task_session)
@@ -215,6 +250,7 @@ def move_step(
         session_id,
         "step_moved",
         f"{step_id}: {old_state.value} -> {new_state.value}",
+        actor=f"worker:{task_session.worker_id}",
     )
     session.commit()
 
@@ -255,7 +291,11 @@ def submit_session(session_id: int, session: Session) -> TaskSessionDetail:
     task_session.completed_at = datetime.now(UTC)
     session.add(task_session)
     add_audit_log(
-        session, session_id, "session_submitted", "Session submitted for review"
+        session,
+        session_id,
+        "session_submitted",
+        "Session submitted for review",
+        actor=f"worker:{task_session.worker_id}",
     )
     session.commit()
 
@@ -355,7 +395,13 @@ def set_field(
     row.updated_at = datetime.now(UTC)
     session.add(row)
 
-    add_audit_log(session, session_id, "field_set", description)
+    add_audit_log(
+        session,
+        session_id,
+        "field_set",
+        description,
+        actor=f"worker:{task_session.worker_id}",
+    )
     session.commit()
 
     return next(f for f in get_fields(session_id, session) if f.field_id == field_id)

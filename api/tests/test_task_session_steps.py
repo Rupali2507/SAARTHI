@@ -217,3 +217,22 @@ def test_steps_carry_their_instruction_and_evidence_types(new_session):
     first = new_session["steps"][0]
     assert first["instruction"] == "Inspect the equipment physically"
     assert first["required_evidence_types"] == ["photo"]
+
+
+def test_the_audit_chain_stays_valid_through_a_whole_session(client, new_session):
+    sid = new_session["id"]
+    for step in ("step_1", "step_2", "step_3"):
+        move(client, sid, step, "active")
+        move(client, sid, step, "captured")
+    client.post(f"/task-sessions/{sid}/submit")
+
+    result = client.get(f"/task-sessions/{sid}/audit/verify").json()
+    assert result == {"valid": True, "entries": 8, "broken_at": None}
+
+    timeline = client.get(f"/task-sessions/{sid}/timeline").json()
+    assert timeline[0]["actor"] == f"worker:{new_session['worker_id']}"
+    assert len(timeline[0]["entry_hash"]) == 64
+
+
+def test_verify_unknown_session_is_404(client):
+    assert client.get("/task-sessions/9999/audit/verify").status_code == 404
