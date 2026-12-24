@@ -4,19 +4,20 @@ import { useState } from "react";
 import { api, friendlyError, type FieldRead } from "@/lib/api";
 import { useDraft } from "@/lib/use-draft";
 import { useLoad } from "@/lib/use-load";
-
+import { FieldExtras } from "@/components/FieldExtras";
 /** The details the task pack asks for (equipment id, voltage ...). */
 export function FieldsForm({
   sessionId,
   closed,
   onSaved,
+  refresh,
 }: {
   sessionId: number;
   closed: boolean;
   onSaved: () => void;
+  refresh:number;
 }) {
-  const fields = useLoad<FieldRead[]>(`/task-sessions/${sessionId}/fields`);
-
+  const fields = useLoad<FieldRead[]>(`/task-sessions/${sessionId}/fields?r=${refresh}`);
   if (fields.error) {
     return <p className="text-danger">{fields.error}</p>;
   }
@@ -28,7 +29,7 @@ export function FieldsForm({
     <div className="space-y-3">
       {fields.data.map((field) => (
         <FieldRow
-          key={field.field_id}
+          key={`${field.field_id}-${field.version ?? 0}`}
           sessionId={sessionId}
           field={field}
           closed={closed}
@@ -132,6 +133,7 @@ function FieldRow({
       {!error && changed && draft.trim() !== "" && (
         <p className="text-sm text-muted">Not saved yet. Your typing is kept on this phone.</p>
       )}
+      <FieldExtras sessionId={sessionId} field={field} closed={closed} onChanged={onSaved} />
     </div>
   );
 }

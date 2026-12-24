@@ -11,7 +11,8 @@ import {
   STEP_STATE,
   type TaskSessionDetail,
 } from "@/lib/api";
-
+import { ChatPanel } from "@/components/ChatPanel";
+import { useSettings } from "@/lib/settings";
 /** The guided checklist: one step per screen. All rules are decided by the server. */
 export function TaskRunner({
   data,
@@ -31,7 +32,9 @@ export function TaskRunner({
   const [refresh, setRefresh] = useState(0);
 
   const steps = data.steps;
-  const closed = data.status === "submitted";
+  const { role } = useSettings();
+  const submitted = data.status === "submitted";
+  const closed = submitted || role === "reviewer";
 
   // Show the step the server says is current, until the worker moves to another one.
   const shownId = viewedId ?? data.current_step_id ?? steps[0]?.step_id;
@@ -147,7 +150,18 @@ export function TaskRunner({
           })}
         </ol>
       )}
-
+      <ChatPanel
+        sessionId={data.id}
+        closed={closed}
+        instruction={data.steps.find((item) => item.step_id === data.current_step_id)?.instruction}
+        refresh={refresh}
+        onReply={(reply) => {
+            setViewedId(reply.session.current_step_id ?? reply.worker_message.step_id);
+            setSkipping(false);
+            setMessage("");
+            afterChange();
+        }}
+        />
       {/* Current step */}
       <section className="card space-y-3" aria-labelledby="step-title">
         <div className="flex items-start justify-between gap-3">
@@ -297,7 +311,7 @@ export function TaskRunner({
         <h2 id="details-title" className="text-lg font-semibold">
           Details to record
         </h2>
-        <FieldsForm sessionId={data.id} closed={closed} onSaved={() => setRefresh((n) => n + 1)} />
+        <FieldsForm sessionId={data.id}  closed={closed} onSaved={() => setRefresh((n) => n + 1)} refresh={refresh}/>
       </section>
 
       {/* Submit */}
@@ -305,9 +319,11 @@ export function TaskRunner({
         <h2 id="submit-title" className="font-semibold">
           Finish
         </h2>
-        {closed ? (
-          <p className="text-ok">This task was submitted for review.</p>
-        ) : data.status === "ready_for_review" ? (
+        {submitted ? (
+            <p className="text-ok">This task was submitted for review.</p>
+            ) : closed ? (
+            <p className="text-muted">Read-only in reviewer mode.</p>
+            ) : data.status === "ready_for_review" ? (
           <button type="button" className="btn btn-primary w-full" disabled={busy} onClick={submitTask}>
             Submit for review
           </button>

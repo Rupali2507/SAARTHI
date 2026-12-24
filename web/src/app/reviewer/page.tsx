@@ -69,6 +69,7 @@ export default function ReviewerDashboard() {
                 <th className="p-3">Status</th>
                 <th className="p-3">Started</th>
                 <th className="p-3">Submitted</th>
+                <th className="p-3">Audit</th>
               </tr>
             </thead>
             <tbody>
@@ -85,6 +86,9 @@ export default function ReviewerDashboard() {
                   </td>
                   <td className="p-3">{formatTime(row.started_at)}</td>
                   <td className="p-3">{row.completed_at ? formatTime(row.completed_at) : "—"}</td>
+                  <td className="p-3">
+                    <Link href={`/reviewer/audit/${row.id}`} className="text-brand underline">View log</Link>
+                  </td>
                 </tr>
               ))}
             </tbody>

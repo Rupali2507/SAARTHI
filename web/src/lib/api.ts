@@ -55,6 +55,10 @@ export type FieldRead = {
   source_ref: string | null;
   confidence: number | null;
   updated_at: string | null;
+  status: string | null;
+  version: number | null;
+  reason: string | null;
+  evidence_ids: number[];
 };
 
 export type TimelineEntry = {
@@ -62,6 +66,9 @@ export type TimelineEntry = {
   description: string;
   actor: string;
   created_at: string;
+  id: number;
+  step_id: string | null;
+  entry_hash: string;
 };
 
 export class ApiError extends Error {
@@ -74,13 +81,19 @@ export class ApiError extends Error {
     this.code = code;
   }
 }
-
+function actorRole() {
+  try {
+    return JSON.parse(window.localStorage.getItem("saarthi.settings") ?? "{}").role ?? "worker";
+  } catch {
+    return "worker";
+  }
+}
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`${API_URL}${path}`, {
       ...init,
-      headers: { "Content-Type": "application/json", ...init?.headers },
+      headers: { "Content-Type": "application/json", "X-Actor-Role": actorRole(), ...init?.headers },
     });
   } catch {
     throw new ApiError("Cannot reach the server. Is the API running?", 0);
@@ -124,6 +137,7 @@ const FRIENDLY_ERRORS: Record<string, string> = {
   mandatory_pending: "Some required steps are not finished yet.",
   session_closed: "This task was already submitted and can no longer be changed.",
   invalid_value: "That value is not valid for this field.",
+    forbidden_role: "Reviewers can look but not change anything.",
 };
 
 export function friendlyError(error: unknown): string {
