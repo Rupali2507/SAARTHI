@@ -10,12 +10,14 @@ from api.app.schemas.task_session import (
     TaskSessionDetail,
     TaskSessionRead,
 )
+from api.app.services.metrics_service import summarise
 from api.app.services.step_rules import MoveError
 from api.app.services.task_session_service import (
     check_audit_chain,
     create_task_session,
     get_fields,
     get_session_detail,
+    get_task_session,
     get_timeline,
     get_worker_sessions,
     list_sessions,
@@ -97,6 +99,14 @@ def submit_task_session(session_id: int, session: Session = Depends(get_session)
         )
     except ValueError as error:
         raise HTTPException(status_code=404, detail=str(error))
+
+
+@router.get("/{session_id}/metrics")
+def read_session_metrics(session_id: int, session: Session = Depends(get_session)):
+    """Latency and cost totals for one task session."""
+    if not get_task_session(session_id, session):
+        raise HTTPException(status_code=404, detail="Task session not found")
+    return summarise(session, session_id)
 
 
 @router.get("/{session_id}/timeline")
