@@ -6,11 +6,13 @@
   "steps": [
     {
       "id": "step_1",
+      "field_ids": ["equipment_name"],
       "instruction": "Capture equipment identification",
       "required_evidence_types": ["photo"]
     },
     {
       "id": "step_2",
+      "field_ids": ["temperature"],
       "instruction": "Inspect equipment condition",
       "required_evidence_types": ["photo", "text"]
     }

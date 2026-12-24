@@ -37,6 +37,7 @@ class StepStatusRead(SQLModel):
     mandatory: bool
     locked: bool
     locked_by: list[str]
+    field_ids: list[str] = []
     reason: str | None = None
     updated_at: datetime
 

@@ -9,6 +9,7 @@ class TaskStep(BaseModel):
     required_evidence_types: list[str] = Field(default_factory=list)
     mandatory: bool = True  # mandatory steps cannot be skipped
     after: list[str] = Field(default_factory=list)  # step ids that must be done first
+    field_ids: list[str] = Field(default_factory=list)
 
 
 class TaskField(BaseModel):
@@ -91,5 +92,28 @@ class TaskPackSchema(BaseModel):
                 )
             for step_id in ready:
                 del remaining[step_id]
+
+        return self
+
+    @model_validator(mode="after")
+    def validate_step_fields(self):
+        field_ids = [field.id for field in self.fields]
+        if len(field_ids) != len(set(field_ids)):
+            raise ValueError("Field ids must be unique")
+
+        used: set[str] = set()
+        for step in self.steps:
+            for field_id in step.field_ids:
+                if field_id not in field_ids:
+                    raise ValueError(
+                        f"Step '{step.id}' collects unknown field '{field_id}'"
+                    )
+                if field_id in used:
+                    raise ValueError(f"Field '{field_id}' is listed more than once")
+                used.add(field_id)
+
+        for field in self.fields:
+            if field.required and field.id not in used:
+                raise ValueError(f"Required field '{field.id}' is not in any step")
 
         return self

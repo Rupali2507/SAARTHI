@@ -6,17 +6,21 @@
   "steps": [
     {
       "id": "step_1",
+      "field_ids": ["equipment_id"],
       "instruction": "Inspect the equipment physically",
       "required_evidence_types": ["photo"]
+      
     },
     {
       "id": "step_2",
+      "field_ids": ["voltage"],
       "instruction": "Check the power supply",
       "required_evidence_types": ["photo", "number"],
       "after": ["step_1"]
     },
     {
       "id": "step_3",
+      "field_ids": ["condition"],
       "instruction": "Record the equipment condition",
       "required_evidence_types": ["text", "photo"],
       "after": ["step_2"]

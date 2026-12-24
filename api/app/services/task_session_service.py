@@ -182,6 +182,7 @@ def get_session_detail(session_id: int, session: Session) -> TaskSessionDetail:
                 mandatory=step.mandatory,
                 locked=bool(waiting_for),
                 locked_by=waiting_for,
+                field_ids=pack_steps[step.id].get("field_ids", []),
                 reason=row.reason,
                 updated_at=row.updated_at,
                 instruction=pack_steps[step.id].get("instruction", ""),
