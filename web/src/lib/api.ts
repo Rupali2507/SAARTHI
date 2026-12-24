@@ -28,6 +28,8 @@ export type TaskSessionSummary = {
 
 export type StepStatus = {
   step_id: string;
+  instruction: string;
+  required_evidence_types: string[];
   state: string;
   mandatory: boolean;
   locked: boolean;
@@ -40,6 +42,26 @@ export type TaskSessionDetail = TaskSessionSummary & {
   current_step_id: string | null;
   progress: { captured: number; total: number; mandatory_pending: number };
   steps: StepStatus[];
+};
+
+export type FieldRead = {
+  field_id: string;
+  label: string;
+  type: string;
+  required: boolean;
+  unit: string | null;
+  value: string | null;
+  source_type: string | null;
+  source_ref: string | null;
+  confidence: number | null;
+  updated_at: string | null;
+};
+
+export type TimelineEntry = {
+  event_type: string;
+  description: string;
+  actor: string;
+  created_at: string;
 };
 
 export class ApiError extends Error {
@@ -88,6 +110,46 @@ export const api = {
   get: <T>(path: string) => request<T>(path),
   post: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined }),
+  put: <T>(path: string, body: unknown) =>
+    request<T>(path, { method: "PUT", body: JSON.stringify(body) }),
+};
+
+// What the worker sees when the server refuses something. Keyed by the server's error code.
+const FRIENDLY_ERRORS: Record<string, string> = {
+  step_locked: "This step is locked until the earlier step is done.",
+  another_step_active: "Finish or pause the step you already started first.",
+  illegal_transition: "That is not possible from the step's current state.",
+  mandatory_step_cannot_skip: "This step is required and cannot be skipped.",
+  reason_required: "Please type a reason (at least 3 letters).",
+  mandatory_pending: "Some required steps are not finished yet.",
+  session_closed: "This task was already submitted and can no longer be changed.",
+  invalid_value: "That value is not valid for this field.",
+};
+
+export function friendlyError(error: unknown): string {
+  if (error instanceof ApiError && error.code && FRIENDLY_ERRORS[error.code]) {
+    return FRIENDLY_ERRORS[error.code];
+  }
+  return error instanceof Error ? error.message : "Something went wrong.";
+}
+
+// Step states: a symbol and a word, so meaning never depends on colour alone.
+export const STEP_STATE: Record<string, { symbol: string; label: string }> = {
+  pending: { symbol: "○", label: "To do" },
+  active: { symbol: "▶", label: "In progress" },
+  captured: { symbol: "✓", label: "Done" },
+  needs_attention: { symbol: "!", label: "Needs attention" },
+  escalated: { symbol: "⚑", label: "Escalated" },
+  skipped_with_reason: { symbol: "⤼", label: "Skipped" },
+};
+
+export const EVIDENCE_LABELS: Record<string, string> = {
+  photo: "Photo",
+  voice: "Voice note",
+  audio: "Voice note",
+  number: "Number",
+  text: "Typed note",
+  document: "Document",
 };
 
 // Names the worker sees. The server sends these status words.

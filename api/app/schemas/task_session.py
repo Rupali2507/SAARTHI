@@ -31,6 +31,8 @@ class StepMove(SQLModel):
 
 class StepStatusRead(SQLModel):
     step_id: str
+    instruction: str = ""
+    required_evidence_types: list[str] = []
     state: str
     mandatory: bool
     locked: bool

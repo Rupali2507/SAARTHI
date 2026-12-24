@@ -27,7 +27,7 @@ function Dashboard({ workerId }: { workerId: number }) {
   const packList = packs.data ?? [];
   const packById = new Map(packList.map((pack) => [pack.id, pack]));
   const mySessions = [...(sessions.data ?? [])].sort((a, b) => b.id - a.id);
-
+  const unfinished = mySessions.find((item) => item.status !== "submitted");
   async function startTask(pack: TaskPackSummary) {
     setBusy(true);
     setMessage("");
@@ -70,7 +70,11 @@ function Dashboard({ workerId }: { workerId: number }) {
           {message}
         </p>
       )}
-
+      {unfinished && (
+        <Link href={`/task/${unfinished.id}`} className="btn btn-primary w-full">
+          Continue task: {packById.get(unfinished.task_pack_id)?.title ?? `Task #${unfinished.id}`}
+        </Link>
+      )}
       <section aria-labelledby="packs-title" className="space-y-3">
         <h2 id="packs-title" className="text-lg font-semibold">
           Start a task

@@ -133,7 +133,7 @@ def get_session_detail(session_id: int, session: Session) -> TaskSessionDetail:
     steps = steps_from_pack(task_pack)
     rows = load_step_rows(session, session_id)
     states = {step.id: StepState(rows[step.id].state) for step in steps}
-
+    pack_steps = {item["id"]: item for item in json.loads(task_pack.definition_json)["steps"]}
     step_list = []
     for step in steps:
         waiting_for = blocking_steps(steps, step.id, states)
@@ -147,6 +147,8 @@ def get_session_detail(session_id: int, session: Session) -> TaskSessionDetail:
                 locked_by=waiting_for,
                 reason=row.reason,
                 updated_at=row.updated_at,
+                instruction=pack_steps[step.id].get("instruction", ""),
+                required_evidence_types=pack_steps[step.id].get("required_evidence_types", []),
             )
         )
 
