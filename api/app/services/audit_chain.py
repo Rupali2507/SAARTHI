@@ -24,7 +24,11 @@ def compute_hash(entry) -> str:
         "actor": entry.actor,
         "created_at": timestamp_text(entry.created_at),
         "prev_hash": entry.prev_hash,
+        
     }
+    # Added only when set, so older entries still verify.
+    if entry.step_id is not None:
+        content["step_id"] = entry.step_id
     text = json.dumps(
         content, sort_keys=True, separators=(",", ":"), ensure_ascii=False
     )

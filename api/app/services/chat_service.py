@@ -1,0 +1,259 @@
+"""The conversation layer: read the intent, act on the current step, reply."""
+
+import re
+
+from sqlmodel import Session, select
+
+from api.app.schemas.message import ChatReply, MessageRead, MessageSend
+from api.app.schemas.task_session import FieldSet
+from api.app.services import evidence_service,llm
+from api.app.services.intents import detect_intent
+from api.app.services.step_rules import MoveError, StepState
+from api.app.services.task_session_service import (
+    add_audit_log,
+    get_session_detail,
+    move_step,
+)
+from api.app.models import Message, Observation, TaskSession
+
+# Fixed wording: the copilot never generates its own answer to these.
+REFUSAL = (
+    "I cannot give a safety, technical or compliance conclusion. "
+    "Please ask a qualified reviewer."
+)
+CORRECTION_PROMPT = "What is the correct value for"
+# Only the plain rules may act on these, because they change the record.
+NEEDS_EXACT_WORDS = {"skip", "correction", "dont_know"}
+CONFIRM_HINT = (
+    "I have not changed anything. To skip, say 'skip'. To fix a value, say "
+    "'that was wrong'. If you cannot tell, say 'I don't know'."
+)
+
+def _current_step(session_id: int, db: Session):
+    """The step the chat is on. Optional steps come after all mandatory ones."""
+    detail = get_session_detail(session_id, db)
+    if detail.current_step_id:
+        return next(s for s in detail.steps if s.step_id == detail.current_step_id)
+    finished = (StepState.captured, StepState.skipped_with_reason)
+    if any(s.mandatory and s.state not in finished for s in detail.steps):
+        return None
+    return next(
+        (s for s in detail.steps if s.state == "pending" and not s.locked), None
+    )
+
+
+def _no_step_reply(session_id: int, db: Session) -> str:
+    stuck = [
+        s.step_id
+        for s in get_session_detail(session_id, db).steps
+        if s.state in (StepState.needs_attention, StepState.escalated)
+    ]
+    if stuck:
+        return f"Please check these steps in the checklist: {', '.join(stuck)}."
+    return "All mandatory steps are done. Please review and submit."
+
+
+def _prompt(session_id: int, db: Session) -> str:
+    """Ask for what the current step still needs."""
+    step = _current_step(session_id, db)
+    if step is None:
+        return _no_step_reply(session_id, db)
+    instruction = llm.rephrase(step.instruction, session_id, db)
+    if not step.mandatory:
+        return (
+            f"All mandatory steps are done. Optional: {instruction.rstrip('.')}. "
+            "Send your note, say 'skip', or submit."
+        )
+    missing = [
+        f.label
+        for f in evidence_service.get_fields(session_id, db)
+        if f.field_id in step.field_ids and f.status is None
+    ]
+    if missing:
+        return f"{instruction.rstrip('.')}. Please tell me: {', '.join(missing)}."
+    return instruction
+
+
+def _finish_step_if_complete(session_id: int, step_id: str, db: Session) -> None:
+    """When every field of the step has an entry, capture it and start the next."""
+    step = _current_step(session_id, db)
+    fields = evidence_service.get_fields(session_id, db)
+    if any(f.field_id in step.field_ids and f.status is None for f in fields):
+        return
+    move_step(session_id, step_id, StepState.captured, None, db)
+    following = _current_step(session_id, db)
+    # An optional step is only started once the worker replies to it.
+    if following and following.mandatory:
+        move_step(session_id, following.step_id, StepState.active, None, db)
+
+def _correcting(session_id: int, db: Session) -> bool:
+    """True when the copilot's last message asked for a corrected value."""
+    query = (
+        select(Message)
+        .where(Message.task_session_id == session_id, Message.sender == "copilot")
+        .order_by(Message.id.desc())
+    )
+    last = db.exec(query).first()
+    return bool(last and last.text.startswith(CORRECTION_PROMPT))
+
+
+def _correct(session_id: int, intent: str, text: str, db: Session):
+    """Replace the most recently recorded value. The old one stays in history."""
+    query = (
+        select(Observation)
+        .where(Observation.task_session_id == session_id)
+        .order_by(Observation.id.desc())
+    )
+    last = db.exec(query).first()
+    if last is None:
+        return f"There is nothing to correct yet. {_prompt(session_id, db)}", []
+
+    field = next(
+        f
+        for f in evidence_service.get_fields(session_id, db)
+        if f.field_id == last.field_id
+    )
+    ask = f"{CORRECTION_PROMPT} {field.label}?"
+
+    if intent == "dont_know":
+        evidence_service.mark_not_observed(session_id, field.field_id, text, db)
+    else:
+        value = text
+        if field.type == "number":
+            numbers = re.findall(r"-?\d+(?:\.\d+)?", text)
+            if len(numbers) != 1:
+                return f"{ask} Please give one number.", []
+            value = numbers[0]
+        elif intent == "correction":  # the new text comes in the next message
+            return ask, []
+        data = FieldSet(value=value, source_type="manual")
+        evidence_service.set_field(session_id, field.field_id, data, db)
+
+    return f"Corrected. {_prompt(session_id, db)}", [field.field_id]
+
+
+def _act(session_id: int, step, detected: dict, text: str, db: Session):
+    """Do what the message asks. Returns (reply text, field ids that changed)."""
+    intent = detected["label"]
+    if intent == "ask_conclusion":
+        return REFUSAL, []
+    if detected["method"] == "llm" and intent in NEEDS_EXACT_WORDS:
+        return CONFIRM_HINT, []
+    answering = intent in ("provide_observation", "dont_know")
+    if intent == "correction" or (answering and _correcting(session_id, db)):
+        return _correct(session_id, intent, text, db)
+    if intent == "go_back":
+        return "Please pick the earlier step in the checklist.", []
+    if intent == "other" or step is None:
+        return _prompt(session_id, db), []
+    if intent in ("repeat", "what_is_needed"):
+        return _prompt(session_id, db), []
+
+    if intent == "skip":
+        try:
+            move_step(session_id, step.step_id, StepState.skipped_with_reason, text, db)
+        except MoveError as error:
+            return error.message, []
+        return _prompt(session_id, db), []
+
+    # What is left: an observation, or "I don't know".
+    fields = evidence_service.get_fields(session_id, db)
+    mine = [f for f in fields if f.field_id in step.field_ids]
+
+    if not mine:  # a step with no fields takes a free note
+        note = evidence_service.NoteCreate(step_id=step.step_id, content=text)
+        evidence_service.add_note(session_id, note, db)
+    elif len(mine) > 1:
+        return "This step has several values. Please use the form.", []
+    elif intent == "dont_know":
+        evidence_service.mark_not_observed(session_id, mine[0].field_id, text, db)
+    else:
+        value = text
+        if mine[0].type == "number":
+            numbers = re.findall(r"-?\d+(?:\.\d+)?", text)
+            if len(numbers) != 1:  # never guess between numbers
+                return f"Please give one number for {mine[0].label}.", []
+            value = numbers[0]
+        data = FieldSet(value=value, source_type="manual")
+        evidence_service.set_field(session_id, mine[0].field_id, data, db)
+
+    _finish_step_if_complete(session_id, step.step_id, db)
+    changed = [f.field_id for f in mine]
+    return f"Recorded. {_prompt(session_id, db)}", changed
+
+
+def _save(db: Session, session_id: int, actor: str, **values) -> MessageRead:
+    message = Message(task_session_id=session_id, **values)
+    db.add(message)
+    db.flush()
+    add_audit_log(
+        db,
+        session_id,
+        f"message_{message.sender}",
+        message.text,
+        actor=actor,
+        step_id=message.step_id,        
+    )
+    db.commit()
+    db.refresh(message)
+    # Convert now: a later commit would clear the database object.
+    return MessageRead(**message.model_dump())
+
+
+def send_message(session_id: int, data: MessageSend, db: Session) -> ChatReply:
+    task_session = db.get(TaskSession, session_id)
+    if not task_session:
+        raise ValueError("Task session not found")
+    if task_session.status == "submitted":
+        raise MoveError(
+            409, "session_closed", "This session has already been submitted"
+        )
+    text = data.text.strip()
+    if not text:
+        raise MoveError(422, "invalid_value", "The message cannot be empty")
+
+    step = _current_step(session_id, db)
+    if data.step_id and (step is None or data.step_id != step.step_id):
+        raise MoveError(409, "wrong_step", "That is not the current step")
+    if step and step.state == "pending":
+        move_step(session_id, step.step_id, StepState.active, None, db)
+
+    intent = llm.refine_intent(text, detect_intent(text), session_id, db)
+    lang = "en" if data.lang == "auto" else data.lang
+    step_id = step.step_id if step else None
+    worker_message = _save(
+        db,
+        session_id,
+        actor=f"worker:{task_session.worker_id}",
+        step_id=step_id,
+        sender="worker",
+        text=text,
+        lang=lang,
+        intent=intent["label"],
+    )
+
+    reply, changed = _act(session_id, step, intent, text, db)
+    copilot_message = _save(
+        db, session_id, actor="copilot",step_id=step_id, sender="copilot", text=reply, lang="en"
+    )
+    return ChatReply(
+        worker_message=worker_message,
+        copilot_message=copilot_message,
+        intent=intent,
+        observations=[
+            evidence_service.get_history(session_id, field_id, db)[0]
+            for field_id in changed
+        ],
+        session=get_session_detail(session_id, db),
+    )
+
+
+def list_messages(session_id: int, db: Session) -> list[MessageRead]:
+    if not db.get(TaskSession, session_id):
+        raise ValueError("Task session not found")
+    query = (
+        select(Message)
+        .where(Message.task_session_id == session_id)
+        .order_by(Message.id)
+    )
+    return [MessageRead(**row.model_dump()) for row in db.exec(query).all()]

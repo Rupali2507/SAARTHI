@@ -64,3 +64,9 @@ def test_first_entry_must_start_from_the_genesis_hash():
     entries[0].prev_hash = "f" * 64
     entries[0].entry_hash = compute_hash(entries[0])
     assert verify_chain(entries)["broken_at"] == 1
+
+def test_changing_the_step_id_is_detected():
+    entries = build_chain()
+    entries[1].step_id = "step_9"
+    assert verify_chain(entries)["broken_at"] == 2
+

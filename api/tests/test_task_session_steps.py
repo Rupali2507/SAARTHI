@@ -2,7 +2,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
-
+from api.tests.conftest import fill_fields
 from api.app.core.database import get_session
 from api.app.main import app
 
@@ -77,7 +77,7 @@ def test_cannot_start_a_locked_step(client, new_session):
 
 def test_walking_through_the_checklist(client, new_session):
     sid = new_session["id"]
-
+    fill_fields(client, sid)
     assert move(client, sid, "step_1", "active").status_code == 200
     after_start = client.get(f"/task-sessions/{sid}").json()
     assert after_start["status"] == "in_progress"
@@ -148,10 +148,14 @@ def test_unknown_step_and_unknown_state(client, new_session):
 
 def test_timeline_records_each_change(client, new_session):
     sid = new_session["id"]
+    fill_fields(client, sid)
     move(client, sid, "step_1", "active")
     move(client, sid, "step_1", "captured")
 
     timeline = client.get(f"/task-sessions/{sid}/timeline").json()
+    timeline = [
+        e for e in timeline if e["event_type"] in ("session_created", "step_moved")
+    ]
     assert [entry["event_type"] for entry in timeline] == [
         "session_created",
         "step_moved",
@@ -193,6 +197,7 @@ def test_cannot_submit_with_a_step_that_needs_attention(client, new_session):
 
 def test_submit_closes_the_session(client, new_session):
     sid = new_session["id"]
+    fill_fields(client, sid)
     finish_all_mandatory_steps(client, sid)
 
     response = client.post(f"/task-sessions/{sid}/submit")
@@ -221,13 +226,14 @@ def test_steps_carry_their_instruction_and_evidence_types(new_session):
 
 def test_the_audit_chain_stays_valid_through_a_whole_session(client, new_session):
     sid = new_session["id"]
+    fill_fields(client, sid)
     for step in ("step_1", "step_2", "step_3"):
         move(client, sid, step, "active")
         move(client, sid, step, "captured")
     client.post(f"/task-sessions/{sid}/submit")
 
     result = client.get(f"/task-sessions/{sid}/audit/verify").json()
-    assert result == {"valid": True, "entries": 8, "broken_at": None}
+    assert result == {"valid": True, "entries": 14, "broken_at": None}
 
     timeline = client.get(f"/task-sessions/{sid}/timeline").json()
     assert timeline[0]["actor"] == f"worker:{new_session['worker_id']}"
@@ -236,3 +242,23 @@ def test_the_audit_chain_stays_valid_through_a_whole_session(client, new_session
 
 def test_verify_unknown_session_is_404(client):
     assert client.get("/task-sessions/9999/audit/verify").status_code == 404
+
+
+def test_a_step_needs_its_fields_before_capture(client, new_session):
+    sid = new_session["id"]
+    move(client, sid, "step_1", "active")
+    response = move(client, sid, "step_1", "captured")
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == "evidence_incomplete"
+
+
+def test_a_reviewer_can_read_but_not_change(client, new_session):
+    sid = new_session["id"]
+    reviewer = {"X-Actor-Role": "reviewer"}
+    assert client.get(f"/task-sessions/{sid}", headers=reviewer).status_code == 200
+    response = client.post(
+        f"/task-sessions/{sid}/steps/step_1/move",
+        json={"state": "active"},
+        headers=reviewer,
+    )
+    assert response.status_code == 403

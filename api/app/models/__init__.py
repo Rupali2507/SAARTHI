@@ -1,7 +1,7 @@
 from .audit_log import AuditLog as AuditLog
 from .call_metric import CallMetric as CallMetric
 from .evidence import Evidence as Evidence
-
+from .message import Message as Message
 from .observation import Observation as Observation
 from .observation import ObservationEvidence as ObservationEvidence
 from .step_status import StepStatus as StepStatus

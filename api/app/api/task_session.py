@@ -109,16 +109,23 @@ def read_session_metrics(session_id: int, session: Session = Depends(get_session
 
 
 @router.get("/{session_id}/timeline")
-def read_timeline(session_id: int, session: Session = Depends(get_session)):
+def read_timeline(
+    session_id: int,
+    step_id: str | None = None,
+    actor: str | None = None,
+    session: Session = Depends(get_session),
+):
     return [
         {
+            "id": entry.id,
+            "step_id": entry.step_id,
             "event_type": entry.event_type,
             "description": entry.description,
             "actor": entry.actor,
             "created_at": entry.created_at,
             "entry_hash": entry.entry_hash,
         }
-        for entry in get_timeline(session_id, session)
+        for entry in get_timeline(session_id, session, step_id, actor)
     ]
 
 

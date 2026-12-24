@@ -3,9 +3,9 @@ import json
 from datetime import UTC, datetime
 
 from sqlmodel import Session, select
-
 from api.app.models import (
     AuditLog,
+    Observation,
     StepStatus,
     TaskPack,
     TaskSession,
@@ -35,6 +35,7 @@ def add_audit_log(
     event_type: str,
     description: str,
     actor: str = "system",
+    step_id: str | None = None,
 ):
     """Add one entry to the session's hash chain."""
     last = session.exec(
@@ -48,6 +49,7 @@ def add_audit_log(
         event_type=event_type,
         description=description,
         actor=actor,
+        step_id=step_id,
         prev_hash=last.entry_hash if last else GENESIS_HASH,
     )
     entry.entry_hash = compute_hash(entry)
@@ -55,14 +57,21 @@ def add_audit_log(
     session.flush()  # so the next entry in this same request sees this one
 
 
-def get_timeline(session_id: int, session: Session) -> list[AuditLog]:
-    return list(
-        session.exec(
-            select(AuditLog)
-            .where(AuditLog.task_session_id == session_id)
-            .order_by(AuditLog.id)
-        ).all()
-    )
+def get_timeline(
+    session_id: int,
+    session: Session,
+    step_id: str | None = None,
+    actor: str | None = None,
+) -> list[AuditLog]:
+    """Audit entries, oldest first. `actor=worker` also matches `worker:1`."""
+    query = select(AuditLog).where(AuditLog.task_session_id == session_id)
+    if step_id:
+        query = query.where(AuditLog.step_id == step_id)
+    if actor:
+        query = query.where(
+            (AuditLog.actor == actor) | AuditLog.actor.startswith(f"{actor}:")
+        )
+    return list(session.exec(query.order_by(AuditLog.id)).all())
 
 
 def check_audit_chain(session_id: int, session: Session) -> dict:
@@ -229,7 +238,15 @@ def move_step(
     states = {step.id: StepState(rows[step.id].state) for step in steps}
 
     check_move(steps, step_id, new_state, reason, states)  # raises MoveError if refused
-
+    if new_state == StepState.captured:
+        missing = missing_fields(session_id, step_id, task_pack, session)
+        if missing:
+            raise MoveError(
+                409,
+                "evidence_incomplete",
+                f"Step {step_id} still needs: {', '.join(missing)}.",
+                {"missing_field_ids": missing},
+            )
     old_state = states[step_id]
     row = rows[step_id]
     row.state = new_state.value
@@ -306,3 +323,18 @@ def list_sessions(status: str | None, session: Session):
     if status:
         query = query.where(TaskSession.status == status)
     return session.exec(query).all()
+
+
+def missing_fields(session_id: int, step_id: str, pack: TaskPack, db: Session):
+    """Required fields of this step that have no current entry yet."""
+    definition = json.loads(pack.definition_json)
+    required = {
+        f["id"] for f in definition.get("fields", []) if f.get("required", True)
+    }
+    step = next(item for item in definition["steps"] if item["id"] == step_id)
+    query = select(Observation.field_id).where(
+        Observation.task_session_id == session_id,
+        Observation.superseded == False,
+    )
+    recorded = set(db.exec(query).all())
+    return [f for f in step.get("field_ids", []) if f in required - recorded]

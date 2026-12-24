@@ -1,3 +1,6 @@
+from api.tests.conftest import fill_fields
+
+
 def put(client, sid, value, source_type="manual"):
     return client.put(
         f"/task-sessions/{sid}/fields/voltage",
@@ -93,6 +96,7 @@ def test_the_audit_chain_stays_valid(client, new_session):
 
 def test_submitted_sessions_are_closed(client, new_session):
     sid = new_session["id"]
+    fill_fields(client, sid)
     for step in ("step_1", "step_2", "step_3"):
         for state in ("active", "captured"):
             client.post(

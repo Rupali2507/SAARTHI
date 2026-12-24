@@ -1,3 +1,6 @@
+from api.tests.conftest import fill_fields
+
+
 def move(client, session_id, step_id, state):
     return client.post(
         f"/task-sessions/{session_id}/steps/{step_id}/move",
@@ -72,6 +75,7 @@ def test_saving_again_replaces_the_value_and_keeps_history_in_the_timeline(
 
 def test_fields_are_locked_after_submit(client, new_session):
     sid = new_session["id"]
+    fill_fields(client, sid)
     for step in ("step_1", "step_2", "step_3"):
         move(client, sid, step, "active")
         move(client, sid, step, "captured")

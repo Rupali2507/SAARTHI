@@ -63,3 +63,8 @@ Thumbs.db
 
 # Logs
 *.log*.deb
+
+.env
+api.zip
+packs.zip
+*.db.bak

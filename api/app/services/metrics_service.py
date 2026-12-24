@@ -14,7 +14,9 @@ from api.app.models import CallMetric
 # Estimated price in US dollars per 1,000 tokens (input, output).
 # Everything runs on free tiers, so these start at zero. If a paid model is ever used,
 # put its real price here and the reports will pick it up.
-TOKEN_PRICES: dict[str, tuple[float, float]] = {}
+TOKEN_PRICES: dict[str, tuple[float, float]] = {
+    "openai/gpt-oss-20b": (0.00017, 0.00036),  # USD per 1,000 tokens (in, out)
+}
 
 
 def estimate_cost(name: str, tokens_in: int | None, tokens_out: int | None) -> float:

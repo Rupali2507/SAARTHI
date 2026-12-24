@@ -87,6 +87,7 @@ def _add_evidence(db: Session, task_session: TaskSession, **values) -> Evidence:
         "evidence_added",
         f"evidence {evidence.id} ({evidence.type}) sha256={evidence.sha256}",
         actor=f"worker:{task_session.worker_id}",
+        step_id=evidence.step_id,
     )
     return evidence
 
@@ -213,6 +214,7 @@ def set_field(session_id: int, field_id: str, data: FieldSet, db: Session) -> Fi
         "field_set",
         description,
         actor=f"worker:{task_session.worker_id}",
+        step_id=_step_for_field(definition, field_id),
     )
     db.commit()
     return _field_read(field, observation, db)
@@ -250,6 +252,7 @@ def mark_not_observed(
         "field_not_observed",
         f"{field_id}: not observed ({reason})",
         actor=f"worker:{task_session.worker_id}",
+        step_id=_step_for_field(definition, field_id),        
     )
     db.commit()
     return _field_read(field, observation, db)

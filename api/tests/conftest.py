@@ -5,8 +5,15 @@ from sqlmodel import Session, SQLModel, create_engine
 
 from api.app.core.database import get_session
 from api.app.main import app
+from api.app.services import llm
 
-
+@pytest.fixture(autouse=True)
+def no_real_llm(monkeypatch):
+    """Tests never call a real model, even if a key is set on this computer."""
+    monkeypatch.delenv("LLM_API_KEY", raising=False)
+    monkeypatch.delenv("LLM_MODEL", raising=False)
+    llm._rephrased.clear()
+    
 @pytest.fixture
 def client():
     engine = create_engine(
@@ -40,3 +47,16 @@ def new_session(client):
         json={"worker_id": worker["id"], "pack_id": "SERVICE_VISIT_001", "version": 1},
     )
     return response.json()
+
+
+def fill_fields(client, session_id):
+    """Record every SERVICE_VISIT_001 field, so its steps can be captured."""
+    for field_id, value in [
+        ("equipment_id", "PUMP-17"),
+        ("voltage", 230),
+        ("condition", "Good"),
+    ]:
+        client.put(
+            f"/task-sessions/{session_id}/fields/{field_id}",
+            json={"value": value, "source_type": "manual"},
+        )
