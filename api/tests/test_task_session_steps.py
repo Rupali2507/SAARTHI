@@ -212,7 +212,8 @@ def test_submit_closes_the_session(client, new_session):
     ]
     assert events[-1] == "session_submitted"
 
+
 def test_steps_carry_their_instruction_and_evidence_types(new_session):
     first = new_session["steps"][0]
     assert first["instruction"] == "Inspect the equipment physically"
-    assert first["required_evidence_types"] == ["photo"]    
+    assert first["required_evidence_types"] == ["photo"]
