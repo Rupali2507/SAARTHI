@@ -353,3 +353,11 @@ def set_field(
     session.commit()
 
     return next(f for f in get_fields(session_id, session) if f.field_id == field_id)
+
+
+def list_sessions(status: str | None, session: Session):
+    """Every session, newest first. Used by the reviewer dashboard."""
+    query = select(TaskSession).order_by(TaskSession.id.desc())
+    if status:
+        query = query.where(TaskSession.status == status)
+    return session.exec(query).all()

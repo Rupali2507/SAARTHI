@@ -17,12 +17,20 @@ from api.app.services.task_session_service import (
     get_fields,
     get_session_detail,
     get_worker_sessions,
+    list_sessions,
     move_step,
     set_field,
     submit_session,
 )
 
 router = APIRouter(prefix="/task-sessions", tags=["Task Sessions"])
+
+
+@router.get("/", response_model=list[TaskSessionRead])
+def list_all_sessions(
+    status: str | None = None, session: Session = Depends(get_session)
+):
+    return list_sessions(status, session)
 
 
 @router.post("/", response_model=TaskSessionDetail)

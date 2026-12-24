@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from api.app.api.task_pack import router as task_pack_router
 from api.app.api.task_session import router as task_session_router
@@ -18,6 +19,15 @@ app = FastAPI(title="SAARTHI API", version="1.0.0", lifespan=lifespan)
 app.include_router(worker_router)
 app.include_router(task_pack_router)
 app.include_router(task_session_router)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=(
+        r"https?://(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+"
+        r"|[\w-]+\.trycloudflare\.com|[\w-]+\.ngrok-free\.app)(:\d+)?"
+    ),
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 
 @app.get("/")

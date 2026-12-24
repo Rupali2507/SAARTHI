@@ -1,0 +1,96 @@
+"use client";
+
+import Link from "next/link";
+import { useState } from "react";
+import { StatusBadge } from "@/components/StatusBadge";
+import {
+  STATUS_FILTERS,
+  STATUS_LABELS,
+  type TaskPackSummary,
+  type TaskSessionSummary,
+  type Worker,
+} from "@/lib/api";
+import { useLoad } from "@/lib/use-load";
+
+function formatTime(value: string | null) {
+  return value ? new Date(value).toLocaleString() : "Not started";
+}
+
+export default function ReviewerDashboard() {
+  const [filter, setFilter] = useState<string>("all");
+  const sessions = useLoad<TaskSessionSummary[]>(
+    filter === "all" ? "/task-sessions/" : `/task-sessions/?status=${filter}`,
+  );
+  const workers = useLoad<Worker[]>("/workers/");
+  const packs = useLoad<TaskPackSummary[]>("/task-packs/");
+
+  const workerName = new Map((workers.data ?? []).map((w) => [w.id, w.name]));
+  const packTitle = new Map((packs.data ?? []).map((p) => [p.id, p.title]));
+  const rows = sessions.data ?? [];
+
+  return (
+    <main className="mx-auto max-w-5xl space-y-4 px-4 py-6">
+      <div>
+        <h1 className="text-2xl font-bold">Reviewer dashboard</h1>
+        <p className="text-muted">Read-only. Evidence and decisions appear here in a later phase.</p>
+      </div>
+
+      <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-2">
+        {STATUS_FILTERS.map((status) => (
+          <button
+            key={status}
+            type="button"
+            aria-pressed={filter === status}
+            onClick={() => setFilter(status)}
+            className={`btn ${filter === status ? "btn-primary" : ""}`}
+          >
+            {status === "all" ? "All" : STATUS_LABELS[status]}
+          </button>
+        ))}
+      </div>
+
+      {sessions.error && (
+        <p role="alert" className="card border-danger text-danger">
+          {sessions.error}
+        </p>
+      )}
+
+      {!sessions.loading && !sessions.error && rows.length === 0 && (
+        <p className="card text-muted">No sessions match this filter yet.</p>
+      )}
+
+      {rows.length > 0 && (
+        <div className="card overflow-x-auto !p-0">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-border text-muted">
+              <tr>
+                <th className="p-3">Task</th>
+                <th className="p-3">Worker</th>
+                <th className="p-3">Status</th>
+                <th className="p-3">Started</th>
+                <th className="p-3">Submitted</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.id} className="border-b border-border last:border-0">
+                  <td className="p-3">
+                    <Link href={`/task/${row.id}`} className="font-semibold text-brand underline">
+                      {packTitle.get(row.task_pack_id) ?? "Task"} #{row.id}
+                    </Link>
+                  </td>
+                  <td className="p-3">{workerName.get(row.worker_id) ?? `Worker ${row.worker_id}`}</td>
+                  <td className="p-3">
+                    <StatusBadge status={row.status} />
+                  </td>
+                  <td className="p-3">{formatTime(row.started_at)}</td>
+                  <td className="p-3">{row.completed_at ? formatTime(row.completed_at) : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </main>
+  );
+}

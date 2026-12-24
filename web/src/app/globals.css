@@ -1,0 +1,133 @@
+@import "tailwindcss";
+
+/* Design baseline: colour tokens. Components use these names, never raw colours. */
+:root {
+  --background: #f6f7f9;
+  --surface: #ffffff;
+  --foreground: #14202b;
+  --muted: #55606b;
+  --border: #d3d9df;
+  --brand: #0f5f8c;
+  --brand-contrast: #ffffff;
+  --ok: #1b6b3a;
+  --ok-soft: #dff3e6;
+  --warn: #8a5a00;
+  --warn-soft: #fdf0cf;
+  --danger: #a12a1f;
+  --danger-soft: #fbe3df;
+  --info-soft: #e1eef7;
+}
+
+/* High-contrast mode (toggle in the header). */
+:root[data-contrast="high"] {
+  --background: #ffffff;
+  --surface: #ffffff;
+  --foreground: #000000;
+  --muted: #1a1a1a;
+  --border: #000000;
+  --brand: #003f66;
+  --ok: #004d1f;
+  --ok-soft: #ffffff;
+  --warn: #5c3b00;
+  --warn-soft: #ffffff;
+  --danger: #7a0000;
+  --danger-soft: #ffffff;
+  --info-soft: #ffffff;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-brand: var(--brand);
+  --color-brand-contrast: var(--brand-contrast);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-info-soft: var(--info-soft);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", sans-serif;
+  /* type scale: base 16px, comfortable line height for reading outdoors */
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+:root[data-contrast="high"] .card,
+:root[data-contrast="high"] .badge {
+  border-width: 2px;
+}
+
+/* Every tap target is at least 44px tall. */
+.tap {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0 1rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--foreground);
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-primary {
+  background: var(--brand);
+  color: var(--brand-contrast);
+  border-color: var(--brand);
+}
+.btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.btn:focus-visible,
+select:focus-visible,
+input:focus-visible,
+a:focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 1rem;
+}
+
+.field {
+  min-height: 44px;
+  width: 100%;
+  padding: 0 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--surface);
+  color: var(--foreground);
+  font-size: 1rem;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.125rem 0.625rem;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
