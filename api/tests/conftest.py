@@ -7,13 +7,15 @@ from api.app.core.database import get_session
 from api.app.main import app
 from api.app.services import llm
 
+
 @pytest.fixture(autouse=True)
 def no_real_llm(monkeypatch):
     """Tests never call a real model, even if a key is set on this computer."""
     monkeypatch.delenv("LLM_API_KEY", raising=False)
     monkeypatch.delenv("LLM_MODEL", raising=False)
     llm._rephrased.clear()
-    
+
+
 @pytest.fixture
 def client():
     engine = create_engine(

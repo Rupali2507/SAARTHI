@@ -3,15 +3,16 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlmodel import Session
+
 from api.app.api.chat import router as chat_router
+from api.app.api.evidence import router as evidence_router
+from api.app.api.roles import block_reviewer_writes
 from api.app.api.task_pack import router as task_pack_router
 from api.app.api.task_session import router as task_session_router
 from api.app.api.worker import router as worker_router
 from api.app.core.database import get_session
 from api.app.core.metrics_middleware import time_every_request
 from api.app.services.metrics_service import summarise
-from api.app.api.evidence import router as evidence_router
-from api.app.api.roles import block_reviewer_writes
 
 
 @asynccontextmanager

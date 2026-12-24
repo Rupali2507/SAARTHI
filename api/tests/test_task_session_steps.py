@@ -2,9 +2,10 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
-from api.tests.conftest import fill_fields
+
 from api.app.core.database import get_session
 from api.app.main import app
+from api.tests.conftest import fill_fields
 
 
 @pytest.fixture

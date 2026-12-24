@@ -1,8 +1,8 @@
 import json
-
 from datetime import UTC, datetime
 
 from sqlmodel import Session, select
+
 from api.app.models import (
     AuditLog,
     Observation,

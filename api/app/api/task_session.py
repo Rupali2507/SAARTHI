@@ -10,6 +10,7 @@ from api.app.schemas.task_session import (
     TaskSessionDetail,
     TaskSessionRead,
 )
+from api.app.services.evidence_service import get_fields, set_field
 from api.app.services.metrics_service import summarise
 from api.app.services.step_rules import MoveError
 from api.app.services.task_session_service import (
@@ -23,7 +24,6 @@ from api.app.services.task_session_service import (
     move_step,
     submit_session,
 )
-from api.app.services.evidence_service import get_fields, set_field
 
 router = APIRouter(prefix="/task-sessions", tags=["Task Sessions"])
 

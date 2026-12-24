@@ -20,9 +20,7 @@ def model(monkeypatch):
     def fake_post(payload):
         is_intent = "response_format" in payload
         content = (
-            json.dumps({"label": answers["label"]})
-            if is_intent
-            else answers["wording"]
+            json.dumps({"label": answers["label"]}) if is_intent else answers["wording"]
         )
         return httpx.Response(
             200,

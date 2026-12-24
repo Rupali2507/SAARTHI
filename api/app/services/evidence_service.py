@@ -252,7 +252,7 @@ def mark_not_observed(
         "field_not_observed",
         f"{field_id}: not observed ({reason})",
         actor=f"worker:{task_session.worker_id}",
-        step_id=_step_for_field(definition, field_id),        
+        step_id=_step_for_field(definition, field_id),
     )
     db.commit()
     return _field_read(field, observation, db)

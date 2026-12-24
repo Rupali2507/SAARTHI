@@ -4,9 +4,10 @@ import re
 
 from sqlmodel import Session, select
 
+from api.app.models import Message, Observation, TaskSession
 from api.app.schemas.message import ChatReply, MessageRead, MessageSend
 from api.app.schemas.task_session import FieldSet
-from api.app.services import evidence_service,llm
+from api.app.services import evidence_service, llm
 from api.app.services.intents import detect_intent
 from api.app.services.step_rules import MoveError, StepState
 from api.app.services.task_session_service import (
@@ -14,7 +15,6 @@ from api.app.services.task_session_service import (
     get_session_detail,
     move_step,
 )
-from api.app.models import Message, Observation, TaskSession
 
 # Fixed wording: the copilot never generates its own answer to these.
 REFUSAL = (
@@ -28,6 +28,7 @@ CONFIRM_HINT = (
     "I have not changed anything. To skip, say 'skip'. To fix a value, say "
     "'that was wrong'. If you cannot tell, say 'I don't know'."
 )
+
 
 def _current_step(session_id: int, db: Session):
     """The step the chat is on. Optional steps come after all mandatory ones."""
@@ -85,6 +86,7 @@ def _finish_step_if_complete(session_id: int, step_id: str, db: Session) -> None
     # An optional step is only started once the worker replies to it.
     if following and following.mandatory:
         move_step(session_id, following.step_id, StepState.active, None, db)
+
 
 def _correcting(session_id: int, db: Session) -> bool:
     """True when the copilot's last message asked for a corrected value."""
@@ -192,7 +194,7 @@ def _save(db: Session, session_id: int, actor: str, **values) -> MessageRead:
         f"message_{message.sender}",
         message.text,
         actor=actor,
-        step_id=message.step_id,        
+        step_id=message.step_id,
     )
     db.commit()
     db.refresh(message)
@@ -234,7 +236,13 @@ def send_message(session_id: int, data: MessageSend, db: Session) -> ChatReply:
 
     reply, changed = _act(session_id, step, intent, text, db)
     copilot_message = _save(
-        db, session_id, actor="copilot",step_id=step_id, sender="copilot", text=reply, lang="en"
+        db,
+        session_id,
+        actor="copilot",
+        step_id=step_id,
+        sender="copilot",
+        text=reply,
+        lang="en",
     )
     return ChatReply(
         worker_message=worker_message,
