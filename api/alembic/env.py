@@ -16,7 +16,10 @@ from sqlmodel import SQLModel
 
 from api.app.models import (  # noqa: F401
     AuditLog,
-    FieldValue,
+    CallMetric,
+    Evidence,
+    Observation,
+    ObservationEvidence,
     StepStatus,
     TaskPack,
     TaskSession,

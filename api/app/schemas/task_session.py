@@ -74,3 +74,7 @@ class FieldRead(SQLModel):
     source_ref: str | None = None
     confidence: float | None = None
     updated_at: datetime | None = None
+    status: str | None = None
+    version: int | None = None
+    reason: str | None = None
+    evidence_ids: list[int] = []

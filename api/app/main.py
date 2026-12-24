@@ -10,6 +10,7 @@ from api.app.api.worker import router as worker_router
 from api.app.core.database import get_session
 from api.app.core.metrics_middleware import time_every_request
 from api.app.services.metrics_service import summarise
+from api.app.api.evidence import router as evidence_router
 
 
 @asynccontextmanager
@@ -39,6 +40,7 @@ app.middleware("http")(time_every_request)
 app.include_router(worker_router)
 app.include_router(task_pack_router)
 app.include_router(task_session_router)
+app.include_router(evidence_router)
 
 
 @app.get("/")

@@ -15,16 +15,15 @@ from api.app.services.step_rules import MoveError
 from api.app.services.task_session_service import (
     check_audit_chain,
     create_task_session,
-    get_fields,
     get_session_detail,
     get_task_session,
     get_timeline,
     get_worker_sessions,
     list_sessions,
     move_step,
-    set_field,
     submit_session,
 )
+from api.app.services.evidence_service import get_fields, set_field
 
 router = APIRouter(prefix="/task-sessions", tags=["Task Sessions"])
 

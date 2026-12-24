@@ -1,0 +1,79 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlmodel import Session
+
+from api.app.core.database import get_session
+from api.app.schemas.evidence import (
+    EvidenceRead,
+    NoteCreate,
+    NotObserved,
+    ObservationRead,
+)
+from api.app.schemas.task_session import FieldRead
+from api.app.services import evidence_service
+from api.app.services.step_rules import MoveError
+
+router = APIRouter(tags=["Evidence"])
+
+
+def _run(action, *args):
+    """Turn service errors into HTTP errors."""
+    try:
+        return action(*args)
+    except MoveError as error:
+        detail = {
+            "code": error.code,
+            "message": error.message,
+            "details": error.details,
+        }
+        raise HTTPException(status_code=error.status_code, detail=detail)
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error))
+
+
+@router.post(
+    "/task-sessions/{session_id}/evidence", response_model=EvidenceRead, status_code=201
+)
+def create_evidence(
+    session_id: int, data: NoteCreate, session: Session = Depends(get_session)
+):
+    return _run(evidence_service.add_note, session_id, data, session)
+
+
+@router.get("/task-sessions/{session_id}/evidence", response_model=list[EvidenceRead])
+def read_session_evidence(
+    session_id: int,
+    step_id: str | None = None,
+    type: str | None = None,
+    session: Session = Depends(get_session),
+):
+    return _run(evidence_service.list_evidence, session_id, step_id, type, session)
+
+
+@router.get("/evidence/{evidence_id}", response_model=EvidenceRead)
+def read_evidence(evidence_id: int, session: Session = Depends(get_session)):
+    return _run(evidence_service.get_evidence, evidence_id, session)
+
+
+@router.post(
+    "/task-sessions/{session_id}/fields/{field_id}/not-observed",
+    response_model=FieldRead,
+)
+def field_not_observed(
+    session_id: int,
+    field_id: str,
+    data: NotObserved,
+    session: Session = Depends(get_session),
+):
+    return _run(
+        evidence_service.mark_not_observed, session_id, field_id, data.reason, session
+    )
+
+
+@router.get(
+    "/task-sessions/{session_id}/fields/{field_id}/history",
+    response_model=list[ObservationRead],
+)
+def field_history(
+    session_id: int, field_id: str, session: Session = Depends(get_session)
+):
+    return _run(evidence_service.get_history, session_id, field_id, session)

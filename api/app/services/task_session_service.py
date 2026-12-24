@@ -1,20 +1,17 @@
 import json
-import math
+
 from datetime import UTC, datetime
 
 from sqlmodel import Session, select
 
 from api.app.models import (
     AuditLog,
-    FieldValue,
     StepStatus,
     TaskPack,
     TaskSession,
     Worker,
 )
 from api.app.schemas.task_session import (
-    FieldRead,
-    FieldSet,
     ProgressRead,
     StepStatusRead,
     TaskSessionDetail,
@@ -301,111 +298,6 @@ def submit_session(session_id: int, session: Session) -> TaskSessionDetail:
     session.commit()
 
     return get_session_detail(session_id, session)
-
-
-def fields_from_pack(task_pack: TaskPack) -> list[dict]:
-    return json.loads(task_pack.definition_json).get("fields", [])
-
-
-def get_fields(session_id: int, session: Session) -> list[FieldRead]:
-    """Every field the pack asks for, with the value recorded so far (or None)."""
-    task_session = session.get(TaskSession, session_id)
-    if not task_session:
-        raise ValueError("Task session not found")
-
-    task_pack = session.get(TaskPack, task_session.task_pack_id)
-    saved = {
-        row.field_id: row
-        for row in session.exec(
-            select(FieldValue).where(FieldValue.task_session_id == session_id)
-        ).all()
-    }
-
-    result = []
-    for field in fields_from_pack(task_pack):
-        row = saved.get(field["id"])
-        result.append(
-            FieldRead(
-                field_id=field["id"],
-                label=field["label"],
-                type=field["type"],
-                required=field.get("required", True),
-                unit=field.get("unit"),
-                value=row.value if row else None,
-                source_type=row.source_type if row else None,
-                source_ref=row.source_ref if row else None,
-                confidence=row.confidence if row else None,
-                updated_at=row.updated_at if row else None,
-            )
-        )
-    return result
-
-
-def set_field(
-    session_id: int, field_id: str, data: FieldSet, session: Session
-) -> FieldRead:
-    task_session = session.get(TaskSession, session_id)
-    if not task_session:
-        raise ValueError("Task session not found")
-
-    if task_session.status == "submitted":
-        raise MoveError(
-            409, "session_closed", "This session has already been submitted"
-        )
-
-    task_pack = session.get(TaskPack, task_session.task_pack_id)
-    field = next((f for f in fields_from_pack(task_pack) if f["id"] == field_id), None)
-    if field is None:
-        raise ValueError(f"Field '{field_id}' is not part of this task pack")
-
-    value = str(data.value).strip()
-    if not value:
-        raise MoveError(422, "invalid_value", "The value cannot be empty")
-
-    if field["type"] == "number":
-        try:
-            number = float(value)
-        except ValueError:
-            number = math.nan
-        if not math.isfinite(number):
-            raise MoveError(
-                422,
-                "invalid_value",
-                f"'{field['label']}' must be a number",
-                {"field": field_id, "value": value},
-            )
-
-    row = session.exec(
-        select(FieldValue).where(
-            FieldValue.task_session_id == session_id, FieldValue.field_id == field_id
-        )
-    ).first()
-
-    if row is None:
-        row = FieldValue(
-            task_session_id=session_id, field_id=field_id, value=value, source_type=""
-        )
-        description = f"{field_id} = {value} ({data.source_type})"
-    else:
-        description = f"{field_id}: {row.value} -> {value} ({data.source_type})"
-
-    row.value = value
-    row.source_type = data.source_type
-    row.source_ref = data.source_ref
-    row.confidence = data.confidence
-    row.updated_at = datetime.now(UTC)
-    session.add(row)
-
-    add_audit_log(
-        session,
-        session_id,
-        "field_set",
-        description,
-        actor=f"worker:{task_session.worker_id}",
-    )
-    session.commit()
-
-    return next(f for f in get_fields(session_id, session) if f.field_id == field_id)
 
 
 def list_sessions(status: str | None, session: Session):
