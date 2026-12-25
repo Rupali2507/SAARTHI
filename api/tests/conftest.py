@@ -46,7 +46,7 @@ def new_session(client):
     client.post("/task-packs/load")
     response = client.post(
         "/task-sessions/",
-        json={"worker_id": worker["id"], "pack_id": "SERVICE_VISIT_001", "version": 1},
+        json={"worker_id": worker["id"], "pack_id": "SERVICE_VISIT_001", "version": 2},
     )
     return response.json()
 
