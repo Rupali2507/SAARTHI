@@ -2,7 +2,8 @@ import io
 import wave
 
 import pytest
-
+import math
+from array import array
 from api.app.services import audio_service, transcribe_service
 
 
@@ -97,4 +98,40 @@ def test_a_broken_model_offers_typing(client, new_session, monkeypatch):
     evidence_id = upload(client, sid, recording()).json()["id"]
     response = transcribe(client, sid, evidence_id)
     assert response.status_code == 503
-    assert response.json()["detail"]["code"] == "stt_unavailable"    
+    assert response.json()["detail"]["code"] == "stt_unavailable"  
+
+def recording(loud: bool = True) -> bytes:
+    """A tone between two short pauses, or only silence."""
+    silence = [0] * 4000
+    tone = [int(12000 * math.sin(i / 3)) if loud else 0 for i in range(8000)]
+    buffer = io.BytesIO()
+    with wave.open(buffer, "wb") as audio:
+        audio.setnchannels(1)
+        audio.setsampwidth(2)
+        audio.setframerate(8000)
+        audio.writeframes(array("h", silence + tone + silence).tobytes())
+    return buffer.getvalue()      
+
+def test_silence_is_never_sent_to_whisper(client, new_session, monkeypatch):
+    def must_not_run(path):
+        raise AssertionError("Whisper was called")
+
+    monkeypatch.setattr(transcribe_service, "run_whisper", must_not_run)
+    sid = new_session["id"]
+    evidence_id = upload(client, sid, recording(loud=False)).json()["id"]
+    transcript = transcribe(client, sid, evidence_id).json()["transcript"]
+    assert transcript["text"] == ""
+    assert transcript["quality"]["reasons"] == ["no_speech"]
+
+
+def test_whisper_doubt_fails_the_gate(client, new_session, monkeypatch):
+    def unsure(path):
+        segment = {"avg_logprob": -1.4, "no_speech_prob": 0.8}
+        return {"text": "Thank you.", "segments": [segment], "words": []}
+
+    monkeypatch.setattr(transcribe_service, "run_whisper", unsure)
+    sid = new_session["id"]
+    evidence_id = upload(client, sid, recording()).json()["id"]
+    quality = transcribe(client, sid, evidence_id).json()["transcript"]["quality"]
+    assert quality["passed"] is False
+    assert quality["reasons"] == ["probably_not_speech", "low_confidence"]

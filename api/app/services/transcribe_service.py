@@ -11,7 +11,7 @@ from sqlmodel import Session
 
 from api.app.models import Evidence
 from api.app.schemas.evidence import EvidenceRead
-from api.app.services import audio_service, evidence_service
+from api.app.services import audio_service, evidence_service,quality
 from api.app.services.step_rules import MoveError
 from api.app.services.task_session_service import add_audit_log
 from api.app.services.metrics_service import record_call
@@ -53,7 +53,19 @@ def run_whisper(path: Path) -> dict:
         "model": os.getenv("WHISPER_MODEL", "small"),
         "words": words,
     }
-
+def _checked_transcript(original: Path) -> dict:
+    """Measure first. A bad recording is never given to Whisper to guess from."""
+    path = audio_service.wav_path(original)
+    audio = quality.measure_audio(path)
+    reasons = audio.pop("reasons")
+    if reasons:
+        result = {"text": "", "language": "", "provider": "none", "model": "none"}
+    else:
+        with _lock:
+            result = run_whisper(path)
+        reasons = quality.doubts_about_text(result)
+    result["quality"] = audio | {"passed": not reasons, "reasons": reasons}
+    return result
 
 def transcribe(session_id: int, evidence_id: int, db: Session) -> EvidenceRead:
     task_session = evidence_service._open_session(session_id, db)
@@ -65,8 +77,7 @@ def transcribe(session_id: int, evidence_id: int, db: Session) -> EvidenceRead:
 
     if evidence.transcript is None:  # written once, never replaced
         try:
-            with _lock:
-                result = run_whisper(audio_service.wav_path(Path(evidence.file_path)))
+            result = _checked_transcript(Path(evidence.file_path))            
         except Exception as error:  # missing model, no memory, damaged file
             raise MoveError(
                 503,
