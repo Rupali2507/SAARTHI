@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from sqlmodel import Session
-
+from pathlib import Path
 from api.app.core.database import get_session
 from api.app.models import Evidence
 from api.app.schemas.evidence import (
@@ -12,7 +12,7 @@ from api.app.schemas.evidence import (
     TranscribeRequest,
 )
 from api.app.schemas.task_session import FieldRead
-from api.app.services import audio_service, evidence_service, transcribe_service
+from api.app.services import audio_service, evidence_service, transcribe_service, photo_service
 from api.app.services.step_rules import MoveError
 
 router = APIRouter(tags=["Evidence"])
@@ -87,14 +87,26 @@ def field_history(
     response_model=EvidenceRead,
     status_code=201,
 )
-def upload_audio(
+def upload_file(
     session_id: int,
     file: UploadFile = File(...),
     step_id: str | None = Form(None),
+    capture_method: str = Form("camera"),  # photos only
     session: Session = Depends(get_session),
 ):
+    """One endpoint for recordings and photos; the content type decides."""
     # Read one byte past the limit, so a huge file is never fully loaded.
     data = file.file.read(audio_service.MAX_BYTES + 1)
+    if (file.content_type or "").startswith("image/"):
+        return _run(
+            photo_service.save_photo,
+            session_id,
+            step_id,
+            file.content_type,
+            data,
+            capture_method,
+            session,
+        )
     return _run(
         audio_service.save_audio,
         session_id,
@@ -106,12 +118,18 @@ def upload_audio(
 
 
 @router.get("/evidence/{evidence_id}/file")
-def read_evidence_file(evidence_id: int, session: Session = Depends(get_session)):
+def read_evidence_file(
+    evidence_id: int,
+    display: bool = False,  # the smaller copy of a photo
+    session: Session = Depends(get_session),
+):
     evidence = session.get(Evidence, evidence_id)
     if not evidence or not evidence.file_path:
         raise HTTPException(status_code=404, detail="This evidence has no file")
-    return FileResponse(evidence.file_path, media_type=evidence.mime)
-
+    path = Path(evidence.file_path)
+    if display and evidence.type == "photo":
+        path = photo_service.display_path(path)
+    return FileResponse(path, media_type=evidence.mime)
 
 @router.post("/task-sessions/{session_id}/transcribe", response_model=EvidenceRead)
 def transcribe_audio(

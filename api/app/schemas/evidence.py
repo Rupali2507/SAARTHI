@@ -35,11 +35,12 @@ class EvidenceRead(SQLModel):
     mime: str | None = None
     size_bytes: int | None = None
     transcript: dict | None = None
+    quality: dict | None = None
 
-    @field_validator("transcript", mode="before")
+    @field_validator("transcript", "quality", mode="before")
     @classmethod
-    def read_transcript(cls, value):
-        """The database keeps the transcript as JSON text."""
+    def read_json(cls, value):
+        """The database keeps these as JSON text."""
         return json.loads(value) if isinstance(value, str) else value
 
 
