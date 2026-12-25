@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 
 from api.app.models import Evidence
-from api.app.services import audio_service, evidence_service
+from api.app.services import audio_service, evidence_service, transcribe_service
 from sqlmodel import Session
 
 from api.app.core.database import get_session
@@ -11,6 +11,7 @@ from api.app.schemas.evidence import (
     NoteCreate,
     NotObserved,
     ObservationRead,
+    TranscribeRequest
 )
 from api.app.schemas.task_session import FieldRead
 
@@ -111,3 +112,11 @@ def read_evidence_file(evidence_id: int, session: Session = Depends(get_session)
     if not evidence or not evidence.file_path:
         raise HTTPException(status_code=404, detail="This evidence has no file")
     return FileResponse(evidence.file_path, media_type=evidence.mime)
+
+@router.post("/task-sessions/{session_id}/transcribe", response_model=EvidenceRead)
+def transcribe_audio(
+    session_id: int,
+    data: TranscribeRequest,
+    session: Session = Depends(get_session),
+):
+    return _run(transcribe_service.transcribe, session_id, data.evidence_id, session)

@@ -65,3 +65,17 @@ def test_a_correction_in_two_messages(client, new_session):
 def test_nothing_to_correct(client, new_session):
     reply = say(client, new_session["id"], "that was wrong")
     assert "nothing to correct" in reply["copilot_message"]["text"]
+
+def test_a_spoken_number_is_saved_as_digits(client, new_session):
+    sid = new_session["id"]
+    say(client, sid, "PUMP-17")
+    reply = say(client, sid, "do sau tees volt")
+    assert reply["observations"][0]["value"] == "230"
+
+
+def test_the_wrong_unit_is_questioned(client, new_session):
+    sid = new_session["id"]
+    say(client, sid, "PUMP-17")
+    reply = say(client, sid, "230 psi")
+    assert reply["observations"] == []
+    assert "measured in" in reply["copilot_message"]["text"]

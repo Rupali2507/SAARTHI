@@ -22,3 +22,4 @@ class Evidence(SQLModel, table=True):
     mime: str | None = None
     size_bytes: int | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    transcript: str | None = Field(default=None, sa_type=Text)  # JSON text    

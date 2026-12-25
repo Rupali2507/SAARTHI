@@ -1,6 +1,8 @@
+import json
 from datetime import datetime
 from typing import Literal
 
+from pydantic import field_validator
 from sqlmodel import SQLModel
 
 
@@ -12,6 +14,10 @@ class NoteCreate(SQLModel):
 
 class NotObserved(SQLModel):
     reason: str
+
+
+class TranscribeRequest(SQLModel):
+    evidence_id: int
 
 
 class EvidenceRead(SQLModel):
@@ -27,6 +33,13 @@ class EvidenceRead(SQLModel):
     created_at: datetime
     mime: str | None = None
     size_bytes: int | None = None
+    transcript: dict | None = None
+
+    @field_validator("transcript", mode="before")
+    @classmethod
+    def read_transcript(cls, value):
+        """The database keeps the transcript as JSON text."""
+        return json.loads(value) if isinstance(value, str) else value
 
 
 class ObservationRead(SQLModel):

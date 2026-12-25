@@ -3,7 +3,7 @@ import wave
 
 import pytest
 
-from api.app.services import audio_service
+from api.app.services import audio_service, transcribe_service
 
 
 @pytest.fixture(autouse=True)
@@ -62,3 +62,39 @@ def test_bad_files_are_rejected_and_not_kept(
 def test_large_files_are_rejected(client, new_session, monkeypatch):
     monkeypatch.setattr(audio_service, "MAX_BYTES", 100)
     assert upload(client, new_session["id"], recording()).status_code == 413
+
+def transcribe(client, sid, evidence_id):
+    return client.post(
+        f"/task-sessions/{sid}/transcribe", json={"evidence_id": evidence_id}
+    )
+
+
+def test_a_recording_is_transcribed_once(client, new_session, monkeypatch):
+    calls = []
+
+    def fake(path):
+        calls.append(path)
+        return {"text": "pressure paanch bar", "language": "hi", "words": []}
+
+    monkeypatch.setattr(transcribe_service, "run_whisper", fake)
+    sid = new_session["id"]
+    evidence_id = upload(client, sid, recording()).json()["id"]
+
+    first = transcribe(client, sid, evidence_id)
+    assert first.status_code == 200, first.text
+    assert first.json()["transcript"]["text"] == "pressure paanch bar"
+    assert transcribe(client, sid, evidence_id).json() == first.json()
+    assert len(calls) == 1
+    assert client.get(f"/task-sessions/{sid}/audit/verify").json()["valid"]
+
+
+def test_a_broken_model_offers_typing(client, new_session, monkeypatch):
+    def broken(path):
+        raise MemoryError
+
+    monkeypatch.setattr(transcribe_service, "run_whisper", broken)
+    sid = new_session["id"]
+    evidence_id = upload(client, sid, recording()).json()["id"]
+    response = transcribe(client, sid, evidence_id)
+    assert response.status_code == 503
+    assert response.json()["detail"]["code"] == "stt_unavailable"    

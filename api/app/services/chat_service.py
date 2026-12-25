@@ -1,6 +1,6 @@
 """The conversation layer: read the intent, act on the current step, reply."""
 
-import re
+from api.app.services.numbers import extract_numbers, extract_unit, format_number
 
 from sqlmodel import Session, select
 
@@ -98,7 +98,15 @@ def _correcting(session_id: int, db: Session) -> bool:
     last = db.exec(query).first()
     return bool(last and last.text.startswith(CORRECTION_PROMPT))
 
-
+def _read_number(text: str, field) -> tuple[str | None, str]:
+    """(value, "") if exactly one number fits the field, else (None, what to say)."""
+    numbers = extract_numbers(text)
+    if len(numbers) != 1:  # never guess between numbers
+        return None, f"Please give one number for {field.label}."
+    unit = extract_unit(text)
+    if unit and field.unit and unit.lower() != field.unit.lower():
+        return None, f"{field.label} is measured in {field.unit}. Please check."
+    return format_number(numbers[0]), ""
 def _correct(session_id: int, intent: str, text: str, db: Session):
     """Replace the most recently recorded value. The old one stays in history."""
     query = (
@@ -122,10 +130,9 @@ def _correct(session_id: int, intent: str, text: str, db: Session):
     else:
         value = text
         if field.type == "number":
-            numbers = re.findall(r"-?\d+(?:\.\d+)?", text)
-            if len(numbers) != 1:
-                return f"{ask} Please give one number.", []
-            value = numbers[0]
+            value, problem = _read_number(text, field)
+            if value is None:
+                return f"{ask} {problem}", []            
         elif intent == "correction":  # the new text comes in the next message
             return ask, []
         data = FieldSet(value=value, source_type="manual")
@@ -172,10 +179,9 @@ def _act(session_id: int, step, detected: dict, text: str, db: Session):
     else:
         value = text
         if mine[0].type == "number":
-            numbers = re.findall(r"-?\d+(?:\.\d+)?", text)
-            if len(numbers) != 1:  # never guess between numbers
-                return f"Please give one number for {mine[0].label}.", []
-            value = numbers[0]
+            value, problem = _read_number(text, mine[0])
+            if value is None:
+                return f"{problem}", []            
         data = FieldSet(value=value, source_type="manual")
         evidence_service.set_field(session_id, mine[0].field_id, data, db)
 

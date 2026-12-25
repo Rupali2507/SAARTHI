@@ -44,3 +44,8 @@ Check that:
 - SQLModel metadata is initialized.
 - All models are imported before creating tables.
 - Database dependency overrides are cleared after tests.
+# Failure log
+
+| Date | Input (said) | Expected | Actual | Cause | Fixed? |
+|---|---|---|---|---|---|
+| 2026-12-25 | pressure paanch bar hai | ...bar hai | Pressure 5 bar hair | Groq large-v3 misheard "hai" | No |

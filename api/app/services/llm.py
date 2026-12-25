@@ -46,6 +46,11 @@ dont_know: cannot tell or find the value
 correction: says an earlier value was wrong
 other: anything else"""
 
+# Signs that the model is talking to us instead of rewriting the instruction.
+CHATTER = re.compile(
+    r"\?|\b(I|me|my|instruction|rewrite|sentence|sure)\b", re.IGNORECASE
+)
+
 REPHRASE_PROMPT = (
     "Rewrite this checklist instruction in short, simple English for a field worker. "
     "Keep the meaning. Do not add steps, numbers, advice or judgements. "
@@ -158,9 +163,11 @@ def rephrase(instruction: str, session_id: int, db: Session) -> str:
     if key in _rephrased:
         return _rephrased[key]
 
-    answer = _ask(REPHRASE_PROMPT, instruction, session_id, db)
+    user = f'Instruction: "{instruction}"'  # labelled, so it is not read as chat
+    answer = (_ask(REPHRASE_PROMPT, user, session_id, db) or "").strip('"')    
     if (
         not answer
+        or CHATTER.search(answer)
         or len(answer) > 2 * len(instruction) + 60
         or set(re.findall(r"\d+", answer)) != set(re.findall(r"\d+", instruction))
         or set(map(str.lower, CLAIMS.findall(answer)))
