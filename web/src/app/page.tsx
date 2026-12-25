@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { StatusBadge } from "@/components/StatusBadge";
 import { WorkerPicker } from "@/components/WorkerPicker";
-import { api, type TaskPackSummary, type TaskSessionSummary, type Worker } from "@/lib/api";
+import { api, STATUS_LABELS, type TaskPackSummary, type TaskSessionSummary, type Worker } from "@/lib/api";
 import { updateSettings, useSettings } from "@/lib/settings";
 import { useLoad } from "@/lib/use-load";
 
@@ -22,6 +22,7 @@ function Dashboard({ workerId }: { workerId: number }) {
   const sessions = useLoad<TaskSessionSummary[]>(`/task-sessions/worker/${workerId}`);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [filter, setFilter] = useState("all");
 
   const worker = workers.data?.find((w) => w.id === workerId);
   const packList = packs.data ?? [];
@@ -59,7 +60,10 @@ function Dashboard({ workerId }: { workerId: number }) {
   return (
     <main className="mx-auto max-w-xl space-y-6 px-4 py-6">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold">Hello{worker ? `, ${worker.name}` : ""}</h1>
+        <div>
+          <p className="font-mono text-xs text-muted">{worker?.name}</p>
+          <h1 className="text-2xl font-semibold">Ready for today’s operations?</h1>
+        </div>
         <button type="button" className="btn" onClick={() => updateSettings({ workerId: null })}>
           Switch
         </button>
@@ -69,11 +73,6 @@ function Dashboard({ workerId }: { workerId: number }) {
         <p role="alert" className="card border-danger text-danger">
           {message}
         </p>
-      )}
-      {unfinished && (
-        <Link href={`/task/${unfinished.id}`} className="btn btn-primary w-full">
-          Continue task: {packById.get(unfinished.task_pack_id)?.title ?? `Task #${unfinished.id}`}
-        </Link>
       )}
       <section aria-labelledby="packs-title" className="space-y-3">
         <h2 id="packs-title" className="text-lg font-semibold">
@@ -113,20 +112,37 @@ function Dashboard({ workerId }: { workerId: number }) {
         {!sessions.loading && !sessions.error && mySessions.length === 0 && (
           <p className="card text-muted">You have not started any task yet. Pick one above to begin.</p>
         )}
-        <ul className="space-y-2">
-          {mySessions.map((item) => (
-            <li key={item.id}>
-              <Link href={`/task/${item.id}`} className="card flex items-center justify-between gap-3">
-                <span>
-                  <span className="block font-semibold">
-                    {packById.get(item.task_pack_id)?.title ?? "Task"}
-                  </span>
-                  <span className="text-sm text-muted">Task #{item.id}</span>
-                </span>
-                <StatusBadge status={item.status} />
-              </Link>
-            </li>
+        <div role="group" aria-label="Filter tasks" className="flex gap-2 overflow-x-auto">
+          {["all", "in_progress", "blocked", "submitted"].map((key) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={filter === key}
+              className={`btn shrink-0 text-sm ${filter === key ? "btn-primary" : ""}`}
+              onClick={() => setFilter(key)}
+            >
+              {key === "all" ? "All" : STATUS_LABELS[key]} (
+              {mySessions.filter((item) => key === "all" || item.status === key).length})
+            </button>
           ))}
+        </div>
+        <ul className="space-y-3">
+          {mySessions
+            .filter((item) => filter === "all" || item.status === filter)
+            .map((item) => (
+              <li key={item.id} className={`card space-y-3 ${item.id === unfinished?.id ? "!border-accent" : ""}`}>
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="font-mono text-xs text-muted">TSK-{item.id}</p>
+                    <p className="font-semibold">{packById.get(item.task_pack_id)?.title ?? "Task"}</p>
+                  </div>
+                  <StatusBadge status={item.status} />
+                </div>
+                <Link href={`/task/${item.id}`} className={`btn w-full ${item.status === "submitted" ? "" : "btn-primary"}`}>
+                  {item.status === "submitted" ? "View task" : "Continue task →"}
+                </Link>
+              </li>
+            ))}
         </ul>
       </section>
     </main>

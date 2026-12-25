@@ -5,13 +5,15 @@ import { useSyncExternalStore } from "react";
 
 export type Settings = {
   role: "worker" | "reviewer";
-  language: "en";
+  language: "auto" | "en" | "hi";
+  largeText: boolean;
+  readAloud: boolean;
   highContrast: boolean;
   workerId: number | null;
 };
 
 const KEY = "saarthi.settings";
-const DEFAULTS: Settings = { role: "worker", language: "en", highContrast: false, workerId: null };
+const DEFAULTS: Settings = { role: "worker", language: "auto", largeText: false, readAloud: false, highContrast: false, workerId: null };
 
 let cachedText: string | null = null;
 let cachedValue: Settings = DEFAULTS;

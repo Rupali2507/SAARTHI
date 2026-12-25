@@ -1,25 +1,33 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Spline+Sans+Mono:wght@500&display=swap");
 @import "tailwindcss";
 
 /* Design baseline: colour tokens. Components use these names, never raw colours. */
 :root {
-  --background: #f6f7f9;
-  --surface: #ffffff;
-  --foreground: #14202b;
-  --muted: #55606b;
-  --border: #d3d9df;
-  --brand: #0f5f8c;
+  color-scheme: dark;
+  --background: #0e1113;
+  --surface: #1c2126;
+  --foreground: #f4f5f6;
+  --muted: #9ca3af;
+  --border: #2b323b;
+  --brand: #0f766e;
   --brand-contrast: #ffffff;
-  --ok: #1b6b3a;
-  --ok-soft: #dff3e6;
-  --warn: #8a5a00;
-  --warn-soft: #fdf0cf;
-  --danger: #a12a1f;
-  --danger-soft: #fbe3df;
-  --info-soft: #e1eef7;
+  --accent: #2dd4bf;
+  --gold: #e2b76b;
+  --ok: #6bff8f;
+  --ok-soft: #003915;
+  --warn: #ffb95f;
+  --warn-soft: #472a00;
+  --danger: #ffb3ad;
+  --danger-soft: #68000a;
+  --info-soft: #003733;
 }
 
 /* High-contrast mode (toggle in the header). */
 :root[data-contrast="high"] {
+  color-scheme: light;
+  --accent: #003f66;
+  --gold: #5c3b00;
+  --brand-contrast: #ffffff;
   --background: #ffffff;
   --surface: #ffffff;
   --foreground: #000000;
@@ -36,6 +44,9 @@
 }
 
 @theme inline {
+  --color-accent: var(--accent);
+  --color-gold: var(--gold);
+  --font-mono: "Spline Sans Mono", monospace;
   --color-background: var(--background);
   --color-surface: var(--surface);
   --color-foreground: var(--foreground);
@@ -55,7 +66,7 @@
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", sans-serif;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Noto Sans Devanagari", sans-serif;
   /* type scale: base 16px, comfortable line height for reading outdoors */
   font-size: 1rem;
   line-height: 1.5;
@@ -79,7 +90,7 @@ body {
   gap: 0.5rem;
   min-height: 44px;
   padding: 0 1rem;
-  border-radius: 0.5rem;
+  border-radius: 10px;
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--foreground);
@@ -106,7 +117,7 @@ a:focus-visible {
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 0.75rem;
+  border-radius: 14px;
   padding: 1rem;
 }
 
@@ -115,7 +126,7 @@ a:focus-visible {
   width: 100%;
   padding: 0 0.75rem;
   border: 1px solid var(--border);
-  border-radius: 0.5rem;
+  border-radius: 10px;
   background: var(--surface);
   color: var(--foreground);
   font-size: 1rem;
@@ -130,4 +141,11 @@ a:focus-visible {
   font-size: 0.8125rem;
   font-weight: 600;
   white-space: nowrap;
+}
+.text-brand {
+  color: var(--accent);
+}
+
+:root[data-text="large"] {
+  font-size: 118%;
 }

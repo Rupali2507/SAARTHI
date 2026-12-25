@@ -3,13 +3,11 @@
 import { useEffect } from "react";
 import { useSettings } from "@/lib/settings";
 
-/** Puts the high-contrast choice on the <html> tag so the CSS tokens switch. */
 export function ContrastApplier() {
-  const { highContrast } = useSettings();
-
+  const { highContrast, largeText } = useSettings();
   useEffect(() => {
     document.documentElement.dataset.contrast = highContrast ? "high" : "normal";
-  }, [highContrast]);
-
+    document.documentElement.dataset.text = largeText ? "large" : "normal";
+  }, [highContrast, largeText]);
   return null;
 }

@@ -83,21 +83,21 @@ export function TaskRunner({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">{title}</h1>
-          <p className="text-muted">Task #{data.id}</p>
-        </div>
-        <StatusBadge status={data.status} />
-      </div>
-
-      {/* Progress */}
-      <div className="space-y-1">
-        <div className="flex justify-between text-sm">
-          <span className="font-semibold">
-            Step {index + 1} of {steps.length}
-          </span>
-          <span className="text-muted">{data.progress.captured} done</span>
+      <div className="space-y-2">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h1 className="text-lg font-semibold">{title}</h1>
+            <p className="font-mono text-xs text-muted">TSK-{data.id}</p>
+          </div>
+          <button
+            type="button"
+            className="btn font-mono"
+            aria-expanded={drawerOpen}
+            aria-label={`Step ${index + 1} of ${steps.length}. Show all steps`}
+            onClick={() => setDrawerOpen((open) => !open)}
+          >
+            ☰ {index + 1}/{steps.length}
+          </button>
         </div>
         <div
           role="progressbar"
@@ -105,21 +105,13 @@ export function TaskRunner({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={percent}
-          className="h-3 overflow-hidden rounded-full border border-border bg-surface"
+          className="h-1.5 overflow-hidden rounded-full bg-border"
         >
-          <div className="h-full bg-brand" style={{ width: `${percent}%` }} />
+          <div className="h-full bg-accent" style={{ width: `${percent}%` }} />
         </div>
+        <StatusBadge status={data.status} />
       </div>
 
-      {/* Step list drawer */}
-      <button
-        type="button"
-        className="btn w-full"
-        aria-expanded={drawerOpen}
-        onClick={() => setDrawerOpen((open) => !open)}
-      >
-        {drawerOpen ? "Hide all steps" : "Show all steps"}
-      </button>
       {drawerOpen && (
         <ol className="space-y-2">
           {steps.map((item, i) => {
@@ -164,6 +156,9 @@ export function TaskRunner({
         />
       {/* Current step */}
       <section className="card space-y-3" aria-labelledby="step-title">
+        <span className="badge bg-info-soft text-accent">
+          Step {index + 1} · {step.mandatory ? "Mandatory" : "Optional"}
+        </span>
         <div className="flex items-start justify-between gap-3">
           <h2 id="step-title" className="text-xl font-semibold">
             {step.instruction || step.step_id}
@@ -172,8 +167,6 @@ export function TaskRunner({
             {state.symbol} {state.label}
           </span>
         </div>
-
-        {!step.mandatory && <p className="text-sm text-muted">Optional step</p>}
 
         {step.required_evidence_types.length > 0 && (
           <div>

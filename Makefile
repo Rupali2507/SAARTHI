@@ -1,5 +1,5 @@
 # Handy commands. Run `make help` to list them.
-.PHONY: help install migrate api web dev test lint format
+.PHONY: help install migrate api web dev phone test lint format
 
 help:
 	@echo "make install  - install API and web dependencies"
@@ -10,6 +10,7 @@ help:
 	@echo "make test     - run the API tests"
 	@echo "make lint     - check the API and web code style"
 	@echo "make format   - fix the API code style"
+	@echo "make phone    - start API, web and Cloudflare tunnels for phone testing"
 
 install:
 	pip install -r api/requirements.txt
@@ -27,6 +28,9 @@ web:
 # Two servers at once. Press Ctrl+C once to stop both.
 dev:
 	$(MAKE) -j2 api web
+# API, web and both tunnels. Press Ctrl+C once to stop everything.
+phone:
+	bash scripts/phone.sh	
 
 test:
 	python -m pytest api/tests -q

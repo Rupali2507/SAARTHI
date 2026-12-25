@@ -13,7 +13,8 @@ import {
 import { useLoad } from "@/lib/use-load";
 
 function formatTime(value: string | null) {
-  return value ? new Date(value).toLocaleString() : "Not started";
+  // The server sends UTC without a marker.
+  return value ? new Date(/[zZ]|[+-]\d\d:\d\d$/.test(value) ? value : `${value}Z`).toLocaleString() : "Not started";
 }
 
 export default function ReviewerDashboard() {
@@ -21,6 +22,7 @@ export default function ReviewerDashboard() {
   const sessions = useLoad<TaskSessionSummary[]>(
     filter === "all" ? "/task-sessions/" : `/task-sessions/?status=${filter}`,
   );
+  const all = useLoad<TaskSessionSummary[]>("/task-sessions/");
   const workers = useLoad<Worker[]>("/workers/");
   const packs = useLoad<TaskPackSummary[]>("/task-packs/");
 
@@ -34,6 +36,17 @@ export default function ReviewerDashboard() {
         <h1 className="text-2xl font-bold">Reviewer dashboard</h1>
         <p className="text-muted">Read-only. Evidence and decisions appear here in a later phase.</p>
       </div>
+
+      <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        {["in_progress", "blocked", "ready_for_review", "submitted"].map((key) => (
+          <div key={key} className="card">
+            <dt className="text-sm text-muted">{STATUS_LABELS[key]}</dt>
+            <dd className="font-mono text-2xl text-accent">
+              {all.data ? all.data.filter((row) => row.status === key).length : "–"}
+            </dd>
+          </div>
+        ))}
+      </dl>
 
       <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-2">
         {STATUS_FILTERS.map((status) => (

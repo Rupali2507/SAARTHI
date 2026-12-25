@@ -1,16 +1,18 @@
 import { STATUS_LABELS } from "@/lib/api";
 
-const LOOK: Record<string, string> = {
-  created: "bg-info-soft text-foreground border-border",
-  in_progress: "bg-warn-soft text-warn border-warn",
-  blocked: "bg-danger-soft text-danger border-danger",
-  ready_for_review: "bg-info-soft text-brand border-brand",
-  submitted: "bg-ok-soft text-ok border-ok",
+const LOOK: Record<string, [string, string]> = {
+  created: ["○", "border-border text-muted"],
+  in_progress: ["▶", "bg-info-soft text-accent"],
+  blocked: ["!", "bg-warn-soft text-warn"],
+  ready_for_review: ["◆", "bg-info-soft text-gold"],
+  submitted: ["✓", "bg-ok-soft text-ok"],
 };
 
 export function StatusBadge({ status }: { status: string }) {
+  const [icon, look] = LOOK[status] ?? ["•", "border-border"];
   return (
-    <span className={`badge ${LOOK[status] ?? "border-border"}`}>
+    <span className={`badge gap-1 ${look}`}>
+      <span aria-hidden>{icon}</span>
       {STATUS_LABELS[status] ?? status}
     </span>
   );

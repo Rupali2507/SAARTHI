@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { api, friendlyError } from "@/lib/api";
 import type { ChatReply, Message } from "@/lib/phase2-types";
+import { VoicePanel } from "@/components/VoicePanel";
+import { updateSettings, useSettings } from "@/lib/settings";
 import { useDraft } from "@/lib/use-draft";
 import { useLoad } from "@/lib/use-load";
 
@@ -12,6 +14,7 @@ const QUICK_REPLIES = [
   { label: "What is needed?", text: "what is needed" },
   { label: "I don't know", text: "I don't know" },
   { label: "That was wrong", text: "that was wrong" },
+  { label: "Go back", text: "go back" },
 ];
 
 export function ChatPanel({
@@ -33,6 +36,26 @@ export function ChatPanel({
   const [error, setError] = useState("");
   const list = useRef<HTMLOListElement>(null);
   const messages = history.data ?? [];
+  const { language, readAloud } = useSettings();
+
+  // The server's read-back ends with these words. "Could not hear" keeps the question open.
+  const asked = messages
+    .filter((m) => m.sender === "copilot" && !/could not hear|साफ़ नहीं सुन/.test(m.text))
+    .at(-1)?.text;
+  const confirming = !!asked && /Say yes or no\.$|हाँ या नहीं बोलें।$/.test(asked);
+
+  function speak(message: Message) {
+    if (!window.speechSynthesis) return;
+    const utterance = new SpeechSynthesisUtterance(message.text);
+    utterance.lang = message.lang === "en" ? "en-IN" : "hi-IN";
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
+  }
+
+  function received(reply: ChatReply) {
+    if (readAloud) speak(reply.copilot_message);
+    onReply(reply);
+  }
 
   // Keep the newest message in view without scrolling the whole page.
   useEffect(() => {
@@ -46,13 +69,13 @@ export function ChatPanel({
     try {
       const reply = await api.post<ChatReply>(`/task-sessions/${sessionId}/messages`, {
         text: value.trim(),
-        lang: "auto",
+        lang: language,
       });
       if (typed) {
         setText("");
         clearText();
       }
-      onReply(reply);
+      received(reply);
     } catch (problem) {
       setError(friendlyError(problem)); // the typed text stays, so nothing is lost
     }
@@ -92,6 +115,28 @@ export function ChatPanel({
 
       {!closed && (
         <>
+          {confirming && (
+            <div className="flex gap-2">
+              <button type="button" className="btn btn-primary flex-1" disabled={sending} onClick={() => send("yes", false)}>
+                Yes, correct
+              </button>
+              <button type="button" className="btn flex-1" disabled={sending} onClick={() => send("no", false)}>
+                No
+              </button>
+            </div>
+          )}
+          <VoicePanel sessionId={sessionId} onReply={received} />
+          <button
+            type="button"
+            className="btn text-sm"
+            aria-pressed={readAloud}
+            onClick={() => {
+              window.speechSynthesis?.cancel();
+              updateSettings({ readAloud: !readAloud });
+            }}
+          >
+            Read replies aloud: {readAloud ? "On" : "Off"}
+          </button>
           <div className="flex flex-wrap gap-2">
             {QUICK_REPLIES.map((quick) => (
               <button
