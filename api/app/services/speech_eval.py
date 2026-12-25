@@ -175,7 +175,7 @@ def as_markdown(result: dict, notes: list[str]) -> str:
             "| Wrong numbers accepted (our pipeline) | Rejected by gate | Good clips rejected |"
         ),
         "|---|---|---|---|---|---|---|---|",
-    ]    
+    ]
     for name, row in result.items():
         wer_plain = "-" if row["wer_plain"] is None else f"{row['wer_plain']:.1%}"
         wer_terms = "-" if row["wer_terms"] is None else f"{row['wer_terms']:.1%}"
