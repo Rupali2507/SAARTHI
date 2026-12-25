@@ -4,10 +4,11 @@ import { useEffect } from "react";
 import { useSettings } from "@/lib/settings";
 
 export function ContrastApplier() {
-  const { highContrast, largeText } = useSettings();
+  const { highContrast, largeText, language } = useSettings();
   useEffect(() => {
     document.documentElement.dataset.contrast = highContrast ? "high" : "normal";
     document.documentElement.dataset.text = largeText ? "large" : "normal";
-  }, [highContrast, largeText]);
+    document.documentElement.lang = language === "hi" ? "hi" : "en";
+  }, [highContrast, largeText, language]);
   return null;
 }

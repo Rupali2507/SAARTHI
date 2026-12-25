@@ -29,6 +29,7 @@ export type TaskSessionSummary = {
 export type StepStatus = {
   step_id: string;
   instruction: string;
+  instruction_hi?: string | null;
   required_evidence_types: string[];
   state: string;
   mandatory: boolean;

@@ -5,6 +5,7 @@ import { api, friendlyError } from "@/lib/api";
 import type { ChatReply, Message } from "@/lib/phase2-types";
 import { VoicePanel } from "@/components/VoicePanel";
 import { updateSettings, useSettings } from "@/lib/settings";
+import { useText } from "@/lib/text";
 import { useDraft } from "@/lib/use-draft";
 import { useLoad } from "@/lib/use-load";
 
@@ -23,12 +24,14 @@ export function ChatPanel({
   instruction,
   refresh,
   onReply,
+  onNext,
 }: {
   sessionId: number;
   closed: boolean;
   instruction?: string;
   refresh: number;
   onReply: (reply: ChatReply) => void;
+  onNext: () => void;
 }) {
   const history = useLoad<Message[]>(`/task-sessions/${sessionId}/messages?r=${refresh}`);
   const [text, setText, clearText] = useDraft(`saarthi.chat.${sessionId}`, "");
@@ -36,6 +39,7 @@ export function ChatPanel({
   const [error, setError] = useState("");
   const list = useRef<HTMLOListElement>(null);
   const messages = history.data ?? [];
+  const t = useText();
   const { language, readAloud } = useSettings();
 
   // The server's read-back ends with these words. "Could not hear" keeps the question open.
@@ -118,14 +122,26 @@ export function ChatPanel({
           {confirming && (
             <div className="flex gap-2">
               <button type="button" className="btn btn-primary flex-1" disabled={sending} onClick={() => send("yes", false)}>
-                Yes, correct
+                {t("Yes, correct")}
               </button>
               <button type="button" className="btn flex-1" disabled={sending} onClick={() => send("no", false)}>
-                No
+                {t("No")}
               </button>
             </div>
           )}
-          <VoicePanel sessionId={sessionId} onReply={received} />
+          <VoicePanel sessionId={sessionId} onReply={received} onNext={onNext} />
+          {messages.some((m) => m.sender === "worker") && (
+            <button
+              type="button"
+              className="btn text-sm"
+              onClick={() => {
+                setText(messages.filter((m) => m.sender === "worker").at(-1)?.text ?? "");
+                document.getElementById("chat-input")?.focus();
+              }}
+            >
+              Edit what I said
+            </button>
+          )}
           <button
             type="button"
             className="btn text-sm"
@@ -146,7 +162,7 @@ export function ChatPanel({
                 disabled={sending}
                 onClick={() => send(quick.text, false)}
               >
-                {quick.label}
+                {t(quick.label)}
               </button>
             ))}
           </div>
@@ -169,7 +185,7 @@ export function ChatPanel({
               onChange={(event) => setText(event.target.value)}
             />
             <button type="submit" className="btn btn-primary" disabled={sending || !text.trim()}>
-              {sending ? "Sending…" : "Send"}
+              {sending ? "Sending…" : t("Send")}
             </button>
           </form>
         </>

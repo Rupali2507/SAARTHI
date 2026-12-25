@@ -12,6 +12,7 @@ import {
   type TaskSessionDetail,
 } from "@/lib/api";
 import { ChatPanel } from "@/components/ChatPanel";
+import { useText } from "@/lib/text";
 import { useSettings } from "@/lib/settings";
 /** The guided checklist: one step per screen. All rules are decided by the server. */
 export function TaskRunner({
@@ -32,7 +33,10 @@ export function TaskRunner({
   const [refresh, setRefresh] = useState(0);
 
   const steps = data.steps;
-  const { role } = useSettings();
+  const { role, language } = useSettings();
+  const t = useText();
+  const say = (item?: { instruction: string; instruction_hi?: string | null }) =>
+    (language === "hi" && item?.instruction_hi) || item?.instruction;
   const submitted = data.status === "submitted";
   const closed = submitted || role === "reviewer";
 
@@ -130,7 +134,7 @@ export function TaskRunner({
                   }}
                 >
                   <span className="text-left">
-                    {i + 1}. {item.instruction || item.step_id}
+                    {i + 1}. {say(item) || item.step_id}
                     {!item.mandatory && " (optional)"}
                   </span>
                   <span className="shrink-0">
@@ -145,7 +149,11 @@ export function TaskRunner({
       <ChatPanel
         sessionId={data.id}
         closed={closed}
-        instruction={data.steps.find((item) => item.step_id === data.current_step_id)?.instruction}
+        instruction={say(data.steps.find((item) => item.step_id === data.current_step_id))}
+        onNext={() => {
+          const next = steps[index + 1];
+          if (next) setViewedId(next.step_id);
+        }}
         refresh={refresh}
         onReply={(reply) => {
             setViewedId(reply.session.current_step_id ?? reply.worker_message.step_id);
@@ -161,7 +169,7 @@ export function TaskRunner({
         </span>
         <div className="flex items-start justify-between gap-3">
           <h2 id="step-title" className="text-xl font-semibold">
-            {step.instruction || step.step_id}
+            {say(step) || step.step_id}
           </h2>
           <span className="badge border-border whitespace-nowrap">
             {state.symbol} {state.label}
@@ -207,7 +215,7 @@ export function TaskRunner({
           <div className="space-y-2">
             {step.state === "pending" && !step.locked && (
               <button type="button" className="btn btn-primary w-full" disabled={busy} onClick={() => moveTo("active")}>
-                Start this step
+                {t("Start this step")}
               </button>
             )}
             {step.state === "pending" && step.locked && (
@@ -222,16 +230,16 @@ export function TaskRunner({
             {step.state === "active" && (
               <>
                 <button type="button" className="btn btn-primary w-full" disabled={busy} onClick={() => moveTo("captured")}>
-                  Mark step done
+                  {t("Mark step done")}
                 </button>
                 <button type="button" className="btn w-full" disabled={busy} onClick={() => moveTo("needs_attention")}>
-                  Something is wrong
+                  {t("Something is wrong")}
                 </button>
               </>
             )}
             {(step.state === "captured" || step.state === "skipped_with_reason" || step.state === "needs_attention") && (
               <button type="button" className="btn w-full" disabled={busy} onClick={() => moveTo("active")}>
-                {step.state === "needs_attention" ? "Try again" : "Reopen this step"}
+                {t(step.state === "needs_attention" ? "Try again" : "Reopen this step")}
               </button>
             )}
 
@@ -264,7 +272,7 @@ export function TaskRunner({
                 </div>
               ) : (
                 <button type="button" className="btn w-full" onClick={() => setSkipping(true)}>
-                  Skip this optional step
+                  {t("Skip this optional step")}
                 </button>
               ))}
           </div>
@@ -283,7 +291,7 @@ export function TaskRunner({
             setMessage("");
           }}
         >
-          ← Back
+          {t("← Back")}
         </button>
         <button
           type="button"
@@ -295,14 +303,14 @@ export function TaskRunner({
             setMessage("");
           }}
         >
-          Next →
+          {t("Next →")}
         </button>
       </div>
 
       {/* Details the pack asks for */}
       <section aria-labelledby="details-title" className="space-y-3">
         <h2 id="details-title" className="text-lg font-semibold">
-          Details to record
+          {t("Details to record")}
         </h2>
         <FieldsForm sessionId={data.id}  closed={closed} onSaved={() => setRefresh((n) => n + 1)} refresh={refresh}/>
       </section>
@@ -318,7 +326,7 @@ export function TaskRunner({
             <p className="text-muted">Read-only in reviewer mode.</p>
             ) : data.status === "ready_for_review" ? (
           <button type="button" className="btn btn-primary w-full" disabled={busy} onClick={submitTask}>
-            Submit for review
+            {t("Submit for review")}
           </button>
         ) : (
           <p className="text-muted">

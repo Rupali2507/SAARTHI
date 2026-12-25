@@ -192,6 +192,7 @@ def get_session_detail(session_id: int, session: Session) -> TaskSessionDetail:
                 reason=row.reason,
                 updated_at=row.updated_at,
                 instruction=pack_steps[step.id].get("instruction", ""),
+                instruction_hi=pack_steps[step.id].get("instruction_hi"),
                 required_evidence_types=pack_steps[step.id].get(
                     "required_evidence_types", []
                 ),

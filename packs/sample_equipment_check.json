@@ -1,42 +1,51 @@
 {
   "pack_id": "EQUIPMENT_CHECK_001",
-  "version": 1,
+  "version": 2,
   "title": "Equipment Condition Check",
-
   "steps": [
     {
       "id": "step_1",
-      "field_ids": ["equipment_name"],
+      "field_ids": [
+        "equipment_name"
+      ],
       "instruction": "Capture equipment identification",
-      "required_evidence_types": ["photo"]
+      "required_evidence_types": [
+        "photo"
+      ],
+      "instruction_hi": "उपकरण की पहचान दर्ज करें"
     },
     {
       "id": "step_2",
-      "field_ids": ["temperature"],
+      "field_ids": [
+        "temperature"
+      ],
       "instruction": "Inspect equipment condition",
-      "required_evidence_types": ["photo", "text"]
+      "required_evidence_types": [
+        "photo",
+        "text"
+      ],
+      "instruction_hi": "उपकरण की स्थिति की जाँच करें"
     }
   ],
-
   "fields": [
     {
       "id": "equipment_name",
       "label": "Equipment Name",
       "type": "text",
-      "required": true
+      "required": true,
+      "label_hi": "उपकरण का नाम"
     },
     {
       "id": "temperature",
       "label": "Equipment Temperature",
       "type": "number",
       "required": true,
-      "unit": "C"
+      "unit": "C",
+      "label_hi": "उपकरण का तापमान"
     }
   ],
-
   "validation_rules": [],
   "calculations": [],
-
   "escalation_triggers": [
     {
       "id": "high_temperature",

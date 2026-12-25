@@ -6,7 +6,15 @@ import type { ChatReply, Evidence } from "@/lib/phase2-types";
 import { useSettings } from "@/lib/settings";
 
 /** Record, play back, send. The server decides whether the recording is clear enough. */
-export function VoicePanel({ sessionId, onReply }: { sessionId: number; onReply: (reply: ChatReply) => void }) {
+export function VoicePanel({
+  sessionId,
+  onReply,
+  onNext,
+}: {
+  sessionId: number;
+  onReply: (reply: ChatReply) => void;
+  onNext: () => void;
+}) {
   const { language, role } = useSettings();
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -44,6 +52,17 @@ export function VoicePanel({ sessionId, onReply }: { sessionId: number; onReply:
         throw new Error(detail?.message ?? "Upload failed. Please type your answer.");
       }
       const evidence = (await response.json()) as Evidence;
+      // "Next" only moves the screen, so it never reaches the chat as an answer.
+      const heard = await api.post<{ transcript: { text: string; quality?: { passed: boolean } } | null }>(
+        `/task-sessions/${sessionId}/transcribe`,
+        { evidence_id: evidence.id, lang: language },
+      );
+      const words = heard.transcript?.text.toLowerCase().replace(/[.,!?।]/g, "").trim() ?? "";
+      if (heard.transcript?.quality?.passed && /^(next|next step|aage|agla|आगे|अगला)$/.test(words)) {
+        onNext();
+        setBusy(false);
+        return;
+      }
       onReply(
         await api.post<ChatReply>(`/task-sessions/${sessionId}/messages/voice`, {
           evidence_id: evidence.id,
@@ -81,9 +100,7 @@ export function VoicePanel({ sessionId, onReply }: { sessionId: number; onReply:
         audio.close();
         stream.getTracks().forEach((track) => track.stop());
         setRecording(false);
-        const type = (active.mimeType || parts[0]?.type || "audio/webm").replace(/^video\//, "audio/");
-        const blob = new Blob(parts, { type });
-        console.log("recording", blob.type, blob.size);
+        const blob = new Blob(parts, { type: active.mimeType });
         setClip((old) => {
           if (old) URL.revokeObjectURL(old.url);
           return { blob, url: URL.createObjectURL(blob) };

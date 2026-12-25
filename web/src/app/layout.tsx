@@ -22,10 +22,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className="h-full antialiased">
       <body className="flex min-h-full flex-col">
+        <a href="#content" className="btn sr-only focus:not-sr-only">
+          Skip to content
+        </a>
         <ContrastApplier />
         <OfflineBanner />
         <Header />
-        <div className="flex-1">{children}</div>
+        <div id="content" tabIndex={-1} className="flex-1">{children}</div>
         <ApiStatus />
       </body>
     </html>
