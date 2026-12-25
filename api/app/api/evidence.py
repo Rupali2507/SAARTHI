@@ -81,6 +81,7 @@ def field_history(
 ):
     return _run(evidence_service.get_history, session_id, field_id, session)
 
+
 @router.post(
     "/task-sessions/{session_id}/evidence/upload",
     response_model=EvidenceRead,
@@ -110,6 +111,7 @@ def read_evidence_file(evidence_id: int, session: Session = Depends(get_session)
     if not evidence or not evidence.file_path:
         raise HTTPException(status_code=404, detail="This evidence has no file")
     return FileResponse(evidence.file_path, media_type=evidence.mime)
+
 
 @router.post("/task-sessions/{session_id}/transcribe", response_model=EvidenceRead)
 def transcribe_audio(

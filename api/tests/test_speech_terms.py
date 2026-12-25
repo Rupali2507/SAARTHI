@@ -38,7 +38,12 @@ def test_a_pack_without_words_gives_no_prompt():
 
 
 def test_the_prompt_stays_short():
-    big = {"terminology": [{"term": str(i), "translations": {"en": f"word number {i}"}} for i in range(200)]}
+    big = {
+        "terminology": [
+            {"term": str(i), "translations": {"en": f"word number {i}"}}
+            for i in range(200)
+        ]
+    }
     assert len(speech_terms.terms_prompt(big)) <= speech_terms.MAX_CHARS + 1
 
 

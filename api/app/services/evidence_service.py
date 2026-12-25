@@ -208,7 +208,7 @@ def set_field(
         value=value,
         status=(
             "confirmed" if data.source_type == "manual" or audio_id else "unverified"
-        ),        
+        ),
         source_type=data.source_type,
         source_ref=data.source_ref,
         confidence=data.confidence,
@@ -270,6 +270,7 @@ def mark_not_observed(
     )
     db.commit()
     return _field_read(field, observation, db)
+
 
 def get_history(session_id: int, field_id: str, db: Session) -> list[ObservationRead]:
     task_session = _load_session(session_id, db)

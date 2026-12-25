@@ -164,7 +164,7 @@ def rephrase(instruction: str, session_id: int, db: Session) -> str:
         return _rephrased[key]
 
     user = f'Instruction: "{instruction}"'  # labelled, so it is not read as chat
-    answer = (_ask(REPHRASE_PROMPT, user, session_id, db) or "").strip('"')    
+    answer = (_ask(REPHRASE_PROMPT, user, session_id, db) or "").strip('"')
     if (
         not answer
         or CHATTER.search(answer)

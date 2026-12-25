@@ -4,7 +4,11 @@ from api.app.services import speech_eval as ev
 
 
 def test_spoken_and_written_numbers_compare_equal():
-    assert ev.canonical("Two hundred thirty volts") == ev.canonical("230 V") == ["230", "v"]
+    assert (
+        ev.canonical("Two hundred thirty volts")
+        == ev.canonical("230 V")
+        == ["230", "v"]
+    )
     assert ev.canonical("pressure paanch bar hai") == ["pressure", "5", "bar", "hai"]
     assert ev.canonical("two point five bar") == ev.canonical("2.5 bar")
 
@@ -55,10 +59,14 @@ def row(
 
 
 def test_the_gate_turns_a_wrong_number_into_a_rejection():
-    wrong = ev.score_clip(row(), "two hundred forty volts", "two hundred forty volts", [])
+    wrong = ev.score_clip(
+        row(), "two hundred forty volts", "two hundred forty volts", []
+    )
     assert wrong["pipeline_wrong"] and wrong["plain_wrong"]
 
-    gated = ev.score_clip(row(), "two hundred forty volts", "two hundred forty volts", ["too_noisy"])
+    gated = ev.score_clip(
+        row(), "two hundred forty volts", "two hundred forty volts", ["too_noisy"]
+    )
     assert not gated["pipeline_wrong"] and gated["plain_wrong"]
 
 

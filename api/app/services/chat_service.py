@@ -22,7 +22,20 @@ from api.app.services.task_session_service import (
 # The copilot's wording lives in replies.py (English and Hindi). It never writes its own.
 # Only the plain rules may act on these, because they change the record.
 NEEDS_EXACT_WORDS = {"skip", "correction", "dont_know"}
-YES = {"yes", "yes it is", "correct", "haan", "ha", "ji", "ji haan", "sahi hai", "हाँ", "हां", "जी", "सही है"}
+YES = {
+    "yes",
+    "yes it is",
+    "correct",
+    "haan",
+    "ha",
+    "ji",
+    "ji haan",
+    "sahi hai",
+    "हाँ",
+    "हां",
+    "जी",
+    "सही है",
+}
 NO = {"no", "wrong", "nahi", "nahin", "galat", "galat hai", "नहीं", "गलत", "गलत है"}
 
 
@@ -74,7 +87,9 @@ def _apply_answer(session_id: int, step, answer: str, pending: dict, db: Session
         source_type="voice",
         source_ref=f"evidence {pending['evidence_id']}",
     )
-    evidence_service.set_field(session_id, field_id, data, db, audio_id=pending["evidence_id"])
+    evidence_service.set_field(
+        session_id, field_id, data, db, audio_id=pending["evidence_id"]
+    )
     if step and field_id in step.field_ids:
         _finish_step_if_complete(session_id, step.step_id, db)
     return say("saved", prompt=_prompt(session_id, db)), [field_id]
@@ -88,7 +103,9 @@ def _current_step(session_id: int, db: Session):
     finished = (StepState.captured, StepState.skipped_with_reason)
     if any(s.mandatory and s.state not in finished for s in detail.steps):
         return None
-    return next((s for s in detail.steps if s.state == "pending" and not s.locked), None)
+    return next(
+        (s for s in detail.steps if s.state == "pending" and not s.locked), None
+    )
 
 
 def _no_step_reply(session_id: int, db: Session) -> str:
@@ -162,13 +179,19 @@ def _read_number(text: str, field, label: str) -> tuple[str | None, str]:
 def _correct(session_id: int, intent: str, text: str, db: Session):
     """Replace the most recently recorded value. The old one stays in history."""
     query = (
-        select(Observation).where(Observation.task_session_id == session_id).order_by(Observation.id.desc())
+        select(Observation)
+        .where(Observation.task_session_id == session_id)
+        .order_by(Observation.id.desc())
     )
     last = db.exec(query).first()
     if last is None:
         return say("nothing_to_correct", prompt=_prompt(session_id, db)), []
 
-    field = next(f for f in evidence_service.get_fields(session_id, db) if f.field_id == last.field_id)
+    field = next(
+        f
+        for f in evidence_service.get_fields(session_id, db)
+        if f.field_id == last.field_id
+    )
     label = _label(session_id, field, db)
     ask = say("correct_ask", label=label)
 
@@ -226,7 +249,9 @@ def _act(session_id: int, step, detected: dict, text: str, db: Session):
     else:
         value = text
         if mine[0].type == "number":
-            value, problem = _read_number(text, mine[0], _label(session_id, mine[0], db))
+            value, problem = _read_number(
+                text, mine[0], _label(session_id, mine[0], db)
+            )
             if value is None:
                 return problem, []
         data = FieldSet(value=value, source_type="manual")
@@ -260,7 +285,9 @@ def send_message(session_id: int, data: MessageSend, db: Session) -> ChatReply:
     if not task_session:
         raise ValueError("Task session not found")
     if task_session.status == "submitted":
-        raise MoveError(409, "session_closed", "This session has already been submitted")
+        raise MoveError(
+            409, "session_closed", "This session has already been submitted"
+        )
     text = data.text.strip()
     if not text:
         raise MoveError(422, "invalid_value", "The message cannot be empty")
@@ -307,7 +334,10 @@ def send_message(session_id: int, data: MessageSend, db: Session) -> ChatReply:
         worker_message=worker_message,
         copilot_message=copilot_message,
         intent=intent,
-        observations=[evidence_service.get_history(session_id, field_id, db)[0] for field_id in changed],
+        observations=[
+            evidence_service.get_history(session_id, field_id, db)[0]
+            for field_id in changed
+        ],
         session=get_session_detail(session_id, db),
     )
 
@@ -348,7 +378,9 @@ def _read_back(session_id: int, step, intent: str, heard: str, db: Session):
     return reply, {"field_id": field.field_id, "value": value}
 
 
-def send_voice(session_id: int, evidence_id: int, db: Session, requested: str = "auto") -> ChatReply:
+def send_voice(
+    session_id: int, evidence_id: int, db: Session, requested: str = "auto"
+) -> ChatReply:
     """A recording as a chat message. A value is saved only after a yes."""
     # Checks the session and the evidence, and applies the noise gate.
     evidence = transcribe_service.transcribe(session_id, evidence_id, db)
@@ -405,7 +437,10 @@ def send_voice(session_id: int, evidence_id: int, db: Session, requested: str = 
         worker_message=worker_message,
         copilot_message=copilot_message,
         intent=intent,
-        observations=[evidence_service.get_history(session_id, field_id, db)[0] for field_id in changed],
+        observations=[
+            evidence_service.get_history(session_id, field_id, db)[0]
+            for field_id in changed
+        ],
         session=get_session_detail(session_id, db),
     )
 
@@ -413,5 +448,9 @@ def send_voice(session_id: int, evidence_id: int, db: Session, requested: str = 
 def list_messages(session_id: int, db: Session) -> list[MessageRead]:
     if not db.get(TaskSession, session_id):
         raise ValueError("Task session not found")
-    query = select(Message).where(Message.task_session_id == session_id).order_by(Message.id)
+    query = (
+        select(Message)
+        .where(Message.task_session_id == session_id)
+        .order_by(Message.id)
+    )
     return [MessageRead(**row.model_dump()) for row in db.exec(query).all()]

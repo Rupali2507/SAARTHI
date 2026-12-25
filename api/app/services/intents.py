@@ -10,7 +10,7 @@ ASK_CONCLUSION = (
     r"|\bcan i (run|operate|turn)\b|\bis (everything|all) (\w+ )?(safe|ok|okay|fine|alright)\b"
     r"|\b(safe|ok|okay|fine) (right|na)\W*$"
     r"|\bkya (main|mai|hum) .*(sakta|sakti|sakte) (hu|hun|hoon|hain|hai)\b"
-    r"|\bchala (du|doon|dun)\b"    
+    r"|\bchala (du|doon|dun)\b"
 )
 WHAT_IS_NEEDED = (
     r"\bwhat (is needed|do you need|should be done)\b"

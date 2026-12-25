@@ -34,12 +34,13 @@ def read_messages(session_id: int, session: Session = Depends(get_session)):
     except ValueError as error:
         raise HTTPException(status_code=404, detail=str(error))
 
+
 @router.post("/voice", response_model=ChatReply, status_code=201)
 def post_voice_message(
     session_id: int, data: TranscribeRequest, session: Session = Depends(get_session)
 ):
     try:
-        return chat_service.send_voice(session_id, data.evidence_id, session,data.lang)
+        return chat_service.send_voice(session_id, data.evidence_id, session, data.lang)
     except MoveError as error:
         detail = {
             "code": error.code,
@@ -48,4 +49,4 @@ def post_voice_message(
         }
         raise HTTPException(status_code=error.status_code, detail=detail)
     except ValueError as error:
-        raise HTTPException(status_code=404, detail=str(error))    
+        raise HTTPException(status_code=404, detail=str(error))

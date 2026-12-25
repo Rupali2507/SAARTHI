@@ -66,6 +66,7 @@ def test_nothing_to_correct(client, new_session):
     reply = say(client, new_session["id"], "that was wrong")
     assert "nothing to correct" in reply["copilot_message"]["text"]
 
+
 def test_a_spoken_number_is_saved_as_digits(client, new_session):
     sid = new_session["id"]
     say(client, sid, "PUMP-17")

@@ -18,7 +18,7 @@ class NotObserved(SQLModel):
 
 class TranscribeRequest(SQLModel):
     evidence_id: int
-    lang: Literal["en", "hi", "auto"] = "auto"    
+    lang: Literal["en", "hi", "auto"] = "auto"
 
 
 class EvidenceRead(SQLModel):

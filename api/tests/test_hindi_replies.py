@@ -13,7 +13,9 @@ from api.tests.test_voice_chat import speak, temp_uploads  # noqa: F401
 def hindi_pack(client):
     """Add Hindi text to the saved copy of the sample pack (the tests use the real one)."""
     db = next(app.dependency_overrides[get_session]())
-    pack = db.exec(select(TaskPack).where(TaskPack.pack_id == "SERVICE_VISIT_001")).first()
+    pack = db.exec(
+        select(TaskPack).where(TaskPack.pack_id == "SERVICE_VISIT_001")
+    ).first()
     definition = json.loads(pack.definition_json)
     for step in definition["steps"]:
         step["instruction_hi"] = f"{step['id']} हिंदी निर्देश"
@@ -25,7 +27,9 @@ def hindi_pack(client):
 
 
 def say(client, sid, text, lang="auto"):
-    response = client.post(f"/task-sessions/{sid}/messages", json={"text": text, "lang": lang})
+    response = client.post(
+        f"/task-sessions/{sid}/messages", json={"text": text, "lang": lang}
+    )
     assert response.status_code == 201, response.text
     return response.json()
 
@@ -68,7 +72,9 @@ def test_a_hindi_correction_is_still_recognised(client, new_session):
 
 
 def test_a_hindi_voice_clip_gets_a_hindi_read_back(client, speak):  # noqa: F811
-    heard = speak("दो सौ तीस वोल्ट")  # the fake Whisper gives no language, so the script decides
+    heard = speak(
+        "दो सौ तीस वोल्ट"
+    )  # the fake Whisper gives no language, so the script decides
     assert "230 V" in heard["copilot_message"]["text"]
     assert heard["copilot_message"]["text"].startswith("मैंने सुना")
     assert heard["copilot_message"]["lang"] == "hi"

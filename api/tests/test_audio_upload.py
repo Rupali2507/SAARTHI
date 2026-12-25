@@ -14,7 +14,7 @@ def temp_uploads(tmp_path, monkeypatch):
     return tmp_path
 
 
-def recording() -> bytes:
+def silent_recording() -> bytes:
     """One second of silence."""
     buffer = io.BytesIO()
     with wave.open(buffer, "wb") as audio:
@@ -34,7 +34,7 @@ def upload(client, sid, data, mime="audio/wav"):
 
 
 def test_a_recording_becomes_evidence(client, new_session, temp_uploads):
-    response = upload(client, new_session["id"], recording())
+    response = upload(client, new_session["id"], silent_recording())
     assert response.status_code == 201, response.text
     saved = response.json()
     assert saved["type"] == "audio"
@@ -43,12 +43,12 @@ def test_a_recording_becomes_evidence(client, new_session, temp_uploads):
     [converted] = temp_uploads.glob("*.16k.wav")
     with wave.open(str(converted)) as audio:
         assert (audio.getframerate(), audio.getnchannels()) == (16000, 1)
-    assert client.get(f"/evidence/{saved['id']}/file").content == recording()
+    assert client.get(f"/evidence/{saved['id']}/file").content == silent_recording()
 
 
 def test_the_same_recording_is_rejected_twice(client, new_session):
-    first = upload(client, new_session["id"], recording()).json()
-    second = upload(client, new_session["id"], recording())
+    first = upload(client, new_session["id"], silent_recording()).json()
+    second = upload(client, new_session["id"], silent_recording())
     assert second.status_code == 409
     assert second.json()["detail"]["details"] == {"evidence_id": first["id"]}
 
@@ -63,7 +63,8 @@ def test_bad_files_are_rejected_and_not_kept(
 
 def test_large_files_are_rejected(client, new_session, monkeypatch):
     monkeypatch.setattr(audio_service, "MAX_BYTES", 100)
-    assert upload(client, new_session["id"], recording()).status_code == 413
+    assert upload(client, new_session["id"], silent_recording()).status_code == 413
+
 
 def transcribe(client, sid, evidence_id):
     return client.post(
@@ -99,7 +100,8 @@ def test_a_broken_model_offers_typing(client, new_session, monkeypatch):
     evidence_id = upload(client, sid, recording()).json()["id"]
     response = transcribe(client, sid, evidence_id)
     assert response.status_code == 503
-    assert response.json()["detail"]["code"] == "stt_unavailable"  
+    assert response.json()["detail"]["code"] == "stt_unavailable"
+
 
 def recording(loud: bool = True) -> bytes:
     """A tone between two short pauses, or only silence."""
@@ -111,7 +113,8 @@ def recording(loud: bool = True) -> bytes:
         audio.setsampwidth(2)
         audio.setframerate(8000)
         audio.writeframes(array("h", silence + tone + silence).tobytes())
-    return buffer.getvalue()      
+    return buffer.getvalue()
+
 
 def test_silence_is_never_sent_to_whisper(client, new_session, monkeypatch):
     def must_not_run(path, prompt=None):

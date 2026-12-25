@@ -91,5 +91,6 @@ def say(key: str, **values) -> str:
 def starts_a_correction(text: str) -> bool:
     """True if this is the copilot asking for a corrected value, in any language."""
     return any(
-        text.startswith(version["correct_ask"].split("{label}")[0].rstrip()) for version in TEXT.values()
+        text.startswith(version["correct_ask"].split("{label}")[0].rstrip())
+        for version in TEXT.values()
     )

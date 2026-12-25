@@ -83,7 +83,9 @@ def read_labels(path: Path) -> list[dict]:
         reader = csv.DictReader(handle)
         missing = REQUIRED_COLUMNS - set(reader.fieldnames or [])
         if missing:
-            raise ValueError(f"labels.csv is missing columns: {', '.join(sorted(missing))}")
+            raise ValueError(
+                f"labels.csv is missing columns: {', '.join(sorted(missing))}"
+            )
         rows = []
         for line in reader:
             number = (line["number"] or "").strip()
@@ -95,13 +97,16 @@ def read_labels(path: Path) -> list[dict]:
                     "said": line["said"].strip(),
                     "number": float(number) if number else None,
                     "unit": (line["unit"] or "").strip() or None,
-                    "held_out": line["held_out"].strip().lower() in ("yes", "y", "true", "1"),
+                    "held_out": line["held_out"].strip().lower()
+                    in ("yes", "y", "true", "1"),
                 }
             )
     return rows
 
 
-def score_clip(row: dict, plain_text: str, terms_text: str, gate_reasons: list[str]) -> dict:
+def score_clip(
+    row: dict, plain_text: str, terms_text: str, gate_reasons: list[str]
+) -> dict:
     """One clip. plain_text and terms_text are what Whisper said without and with task terms.
 
     gate_reasons is why the noise gate would reject the clip (empty list = accepted).
@@ -136,8 +141,12 @@ def summarise(scores: list[dict]) -> dict:
     numbered = [s for s in scores if s["has_number"]]
     return {
         "clips": len(scores),
-        "wer_plain": round(sum(s["plain_errors"] for s in scores) / words, 3) if words else None,
-        "wer_terms": round(sum(s["terms_errors"] for s in scores) / words, 3) if words else None,
+        "wer_plain": round(sum(s["plain_errors"] for s in scores) / words, 3)
+        if words
+        else None,
+        "wer_terms": round(sum(s["terms_errors"] for s in scores) / words, 3)
+        if words
+        else None,
         "numbered": len(numbered),
         "wrong_plain": sum(s["plain_wrong"] for s in numbered),
         "wrong_pipeline": sum(s["pipeline_wrong"] for s in numbered),

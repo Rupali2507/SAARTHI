@@ -60,7 +60,10 @@ def run_local(path: Path, prompt: str | None = None) -> dict:
     for segment in segments:  # the work happens while we loop
         texts.append(segment.text.strip())
         parts.append(_segment(segment.avg_logprob, segment.no_speech_prob))
-        words += [_word(w.word, w.start, w.end, round(float(w.probability), 3)) for w in segment.words or []]
+        words += [
+            _word(w.word, w.start, w.end, round(float(w.probability), 3))
+            for w in segment.words or []
+        ]
     return {
         "text": " ".join(texts).strip(),
         "language": info.language,
@@ -99,8 +102,14 @@ def run_groq(path: Path, prompt: str | None = None) -> dict:
         "language": {"english": "en", "hindi": "hi"}.get(language, language),
         "provider": "groq",
         "model": model,
-        "words": [_word(w["word"], w["start"], w["end"], None) for w in body.get("words") or []],
-        "segments": [_segment(x["avg_logprob"], x["no_speech_prob"]) for x in body.get("segments") or []],
+        "words": [
+            _word(w["word"], w["start"], w["end"], None)
+            for w in body.get("words") or []
+        ],
+        "segments": [
+            _segment(x["avg_logprob"], x["no_speech_prob"])
+            for x in body.get("segments") or []
+        ],
     }
 
 
@@ -142,7 +151,9 @@ def transcribe(session_id: int, evidence_id: int, db: Session) -> EvidenceRead:
     if evidence.transcript is None:  # written once, never replaced
         prompt = None
         if speech_terms.terms_enabled():
-            prompt = speech_terms.terms_prompt(evidence_service._definition(task_session, db))
+            prompt = speech_terms.terms_prompt(
+                evidence_service._definition(task_session, db)
+            )
         started = time.perf_counter()
         try:
             result = _checked_transcript(Path(evidence.file_path), prompt)
