@@ -25,6 +25,8 @@ class EvidenceRead(SQLModel):
     sha256: str | None
     supersedes_id: int | None
     created_at: datetime
+    mime: str | None = None
+    size_bytes: int | None = None
 
 
 class ObservationRead(SQLModel):

@@ -18,5 +18,7 @@ class Evidence(SQLModel, table=True):
     source_ref: str | None = None
     sha256: str | None = None  # fingerprint of the content
     supersedes_id: int | None = Field(default=None, foreign_key="evidence.id")
-
+    file_path: str | None = None
+    mime: str | None = None
+    size_bytes: int | None = None
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))

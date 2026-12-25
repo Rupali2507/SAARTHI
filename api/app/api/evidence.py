@@ -1,4 +1,8 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse
+
+from api.app.models import Evidence
+from api.app.services import audio_service, evidence_service
 from sqlmodel import Session
 
 from api.app.core.database import get_session
@@ -9,7 +13,7 @@ from api.app.schemas.evidence import (
     ObservationRead,
 )
 from api.app.schemas.task_session import FieldRead
-from api.app.services import evidence_service
+
 from api.app.services.step_rules import MoveError
 
 router = APIRouter(tags=["Evidence"])
@@ -77,3 +81,33 @@ def field_history(
     session_id: int, field_id: str, session: Session = Depends(get_session)
 ):
     return _run(evidence_service.get_history, session_id, field_id, session)
+
+@router.post(
+    "/task-sessions/{session_id}/evidence/upload",
+    response_model=EvidenceRead,
+    status_code=201,
+)
+def upload_audio(
+    session_id: int,
+    file: UploadFile = File(...),
+    step_id: str | None = Form(None),
+    session: Session = Depends(get_session),
+):
+    # Read one byte past the limit, so a huge file is never fully loaded.
+    data = file.file.read(audio_service.MAX_BYTES + 1)
+    return _run(
+        audio_service.save_audio,
+        session_id,
+        step_id,
+        file.content_type,
+        data,
+        session,
+    )
+
+
+@router.get("/evidence/{evidence_id}/file")
+def read_evidence_file(evidence_id: int, session: Session = Depends(get_session)):
+    evidence = session.get(Evidence, evidence_id)
+    if not evidence or not evidence.file_path:
+        raise HTTPException(status_code=404, detail="This evidence has no file")
+    return FileResponse(evidence.file_path, media_type=evidence.mime)

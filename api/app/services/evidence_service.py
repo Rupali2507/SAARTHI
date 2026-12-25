@@ -77,7 +77,9 @@ def _evidence_ids(observation_id: int, db: Session) -> list[int]:
 def _add_evidence(db: Session, task_session: TaskSession, **values) -> Evidence:
     """Store one evidence row and record its fingerprint in the audit chain."""
     content = values.get("content")
-    digest = hashlib.sha256(content.encode("utf-8")).hexdigest() if content else None
+    digest = values.pop("sha256", None)  # uploads pass the file's own hash
+    if content:
+        digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
     evidence = Evidence(task_session_id=task_session.id, sha256=digest, **values)
     db.add(evidence)
     db.flush()  # gives the row an id
