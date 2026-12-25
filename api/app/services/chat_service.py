@@ -1,5 +1,6 @@
 """The conversation layer: read the intent, act on the current step, reply."""
-
+import json
+import re 
 from api.app.services.numbers import extract_numbers, extract_unit, format_number
 
 from sqlmodel import Session, select
@@ -7,7 +8,7 @@ from sqlmodel import Session, select
 from api.app.models import Message, Observation, TaskSession
 from api.app.schemas.message import ChatReply, MessageRead, MessageSend
 from api.app.schemas.task_session import FieldSet
-from api.app.services import evidence_service, llm
+from api.app.services import evidence_service, llm,transcribe_service
 from api.app.services.intents import detect_intent
 from api.app.services.step_rules import MoveError, StepState
 from api.app.services.task_session_service import (
@@ -28,7 +29,46 @@ CONFIRM_HINT = (
     "I have not changed anything. To skip, say 'skip'. To fix a value, say "
     "'that was wrong'. If you cannot tell, say 'I don't know'."
 )
+YES = {"yes", "yes it is", "correct", "haan", "ha", "ji", "ji haan", "sahi hai", "हाँ", "हां", "जी", "सही है"}
+NO = {"no", "wrong", "nahi", "nahin", "galat", "galat hai", "नहीं", "गलत", "गलत है"}
+UNCLEAR = "I could not hear that clearly. Please say it again, or type it."
 
+
+def _yes_or_no(text: str) -> str | None:
+    """Only a bare yes or no counts. "No damage" is not a "no"."""
+    words = " ".join(re.sub(r"[.,!?।]", " ", text.lower()).split())
+    if words in YES:
+        return "confirm"
+    return "reject" if words in NO else None
+
+
+def _pending(session_id: int, db: Session) -> dict | None:
+    """The value the copilot's last message asked about, if it asked."""
+    query = (
+        select(Message)
+        .where(Message.task_session_id == session_id, Message.sender == "copilot")
+        .order_by(Message.id.desc())
+    )
+    last = db.exec(query).first()
+    return json.loads(last.pending) if last and last.pending else None
+
+
+def _apply_answer(session_id: int, step, answer: str, pending: dict, db: Session):
+    """Yes saves the value with its recording. No saves nothing."""
+    if answer == "reject":
+        return "Okay, I saved nothing. Please say it again or type it.", []
+    field_id = pending["field_id"]
+    data = FieldSet(
+        value=pending["value"],
+        source_type="voice",
+        source_ref=f"evidence {pending['evidence_id']}",
+    )
+    evidence_service.set_field(
+        session_id, field_id, data, db, audio_id=pending["evidence_id"]
+    )
+    if step and field_id in step.field_ids:
+        _finish_step_if_complete(session_id, step.step_id, db)
+    return f"Saved. {_prompt(session_id, db)}", [field_id]
 
 def _current_step(session_id: int, db: Session):
     """The step the chat is on. Optional steps come after all mandatory ones."""
@@ -226,7 +266,12 @@ def send_message(session_id: int, data: MessageSend, db: Session) -> ChatReply:
     if step and step.state == "pending":
         move_step(session_id, step.step_id, StepState.active, None, db)
 
-    intent = llm.refine_intent(text, detect_intent(text), session_id, db)
+    pending = _pending(session_id, db)
+    answer = _yes_or_no(text) if pending else None
+    if answer:
+        intent = {"label": answer, "confidence": 0.9, "method": "rule"}
+    else:
+        intent = llm.refine_intent(text, detect_intent(text), session_id, db)    
     lang = "en" if data.lang == "auto" else data.lang
     step_id = step.step_id if step else None
     worker_message = _save(
@@ -239,8 +284,10 @@ def send_message(session_id: int, data: MessageSend, db: Session) -> ChatReply:
         lang=lang,
         intent=intent["label"],
     )
-
-    reply, changed = _act(session_id, step, intent, text, db)
+    if answer:
+        reply, changed = _apply_answer(session_id, step, answer, pending, db)
+    else:
+        reply, changed = _act(session_id, step, intent, text, db)
     copilot_message = _save(
         db,
         session_id,
@@ -261,6 +308,102 @@ def send_message(session_id: int, data: MessageSend, db: Session) -> ChatReply:
         session=get_session_detail(session_id, db),
     )
 
+def _read_back(session_id: int, step, intent: str, heard: str, db: Session):
+    """What to ask about a clear recording. Returns (reply, what is pending)."""
+    if intent == "ask_conclusion":
+        return REFUSAL, None
+    if intent == "dont_know":
+        return "If you cannot tell, please type 'I don't know'.", None
+    if intent not in ("provide_observation", "correction"):
+        return _prompt(session_id, db), None
+
+    fields = evidence_service.get_fields(session_id, db)
+    if intent == "correction" or _correcting(session_id, db):
+        query = (
+            select(Observation)
+            .where(Observation.task_session_id == session_id)
+            .order_by(Observation.id.desc())
+        )
+        last = db.exec(query).first()
+        mine = [f for f in fields if last and f.field_id == last.field_id]
+    else:
+        mine = [f for f in fields if step and f.field_id in step.field_ids]
+    if len(mine) != 1:
+        return "I cannot fill this by voice. Please type it.", None
+
+    field, value = mine[0], heard
+    if field.type == "number":
+        value, problem = _read_number(heard, field)
+        if value is None:
+            return problem, None
+    elif intent == "correction":
+        return f"{CORRECTION_PROMPT} {field.label}?", None
+    unit = f" {field.unit}" if field.unit else ""
+    reply = f"I heard {field.label}: {value}{unit}. Is that right? Say yes or no."
+    return reply, {"field_id": field.field_id, "value": value}
+
+
+def send_voice(session_id: int, evidence_id: int, db: Session) -> ChatReply:
+    """A recording as a chat message. A value is saved only after a yes."""
+    # Checks the session and the evidence, and applies the noise gate.
+    evidence = transcribe_service.transcribe(session_id, evidence_id, db)
+    worker = f"worker:{db.get(TaskSession, session_id).worker_id}"
+    transcript = evidence.transcript
+    heard = transcript["text"]
+    step = _current_step(session_id, db)
+    if step and step.state == "pending":
+        move_step(session_id, step.step_id, StepState.active, None, db)
+    step_id = step.step_id if step else None
+
+    clear = transcript.get("quality", {}).get("passed", False)
+    pending = _pending(session_id, db)
+    answer = _yes_or_no(heard) if clear and pending else None
+    intent = {"label": answer or "other", "confidence": 0.9, "method": "rule"}
+    if clear and not answer:
+        intent = llm.refine_intent(heard, detect_intent(heard), session_id, db)
+
+    worker_message = _save(
+        db,
+        session_id,
+        actor=worker,
+        step_id=step_id,
+        sender="worker",
+        text=heard or "(unclear recording)",
+        lang=transcript.get("language") or "en",
+        intent=intent["label"],
+    )
+
+    changed, question = [], None
+    if not clear:
+        # An unclear "yes" must not lose the question that is still open.
+        reply, question = UNCLEAR, pending
+    elif answer:
+        reply, changed = _apply_answer(session_id, step, answer, pending, db)
+    else:
+        reply, question = _read_back(session_id, step, intent["label"], heard, db)
+        if question:
+            question["evidence_id"] = evidence_id
+
+    copilot_message = _save(
+        db,
+        session_id,
+        actor="copilot",
+        step_id=step_id,
+        sender="copilot",
+        text=reply,
+        lang="en",
+        pending=json.dumps(question, ensure_ascii=False) if question else None,
+    )
+    return ChatReply(
+        worker_message=worker_message,
+        copilot_message=copilot_message,
+        intent=intent,
+        observations=[
+            evidence_service.get_history(session_id, field_id, db)[0]
+            for field_id in changed
+        ],
+        session=get_session_detail(session_id, db),
+    )
 
 def list_messages(session_id: int, db: Session) -> list[MessageRead]:
     if not db.get(TaskSession, session_id):

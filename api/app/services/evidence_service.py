@@ -167,7 +167,13 @@ def get_fields(session_id: int, db: Session) -> list[FieldRead]:
     ]
 
 
-def set_field(session_id: int, field_id: str, data: FieldSet, db: Session) -> FieldRead:
+def set_field(
+    session_id: int,
+    field_id: str,
+    data: FieldSet,
+    db: Session,
+    audio_id: int | None = None,  # set only after the worker said yes to it
+) -> FieldRead:
     """Record a value. A second value for the same field is a correction."""
     task_session = _open_session(session_id, db)
     definition = _definition(task_session, db)
@@ -200,12 +206,15 @@ def set_field(session_id: int, field_id: str, data: FieldSet, db: Session) -> Fi
         previous,
         content=value,
         value=value,
-        status="confirmed" if data.source_type == "manual" else "unverified",
+        status=(
+            "confirmed" if data.source_type == "manual" or audio_id else "unverified"
+        ),        
         source_type=data.source_type,
         source_ref=data.source_ref,
         confidence=data.confidence,
     )
-
+    if audio_id:  # the recording backs the value too
+        db.add(ObservationEvidence(observation_id=observation.id, evidence_id=audio_id))
     if previous and previous.value is not None:
         description = f"{field_id}: {previous.value} -> {value} ({data.source_type})"
     else:
