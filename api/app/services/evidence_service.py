@@ -225,7 +225,7 @@ def mark_not_observed(
 ) -> FieldRead:
     task_session = _open_session(session_id, db)
     definition = _definition(task_session, db)
-    f"{field_id}: {before} -> not observed ({reason})",
+    field = _find_field(definition, field_id)
 
     reason = reason.strip()
     if len(reason) < 3:
@@ -234,6 +234,9 @@ def mark_not_observed(
         )
 
     history = _history_rows(session_id, field_id, db)
+    # Read the old value first, so the audit entry can show what was replaced.
+    before = history[0].value if history and history[0].value else "no value"
+
     observation = _add_version(
         db,
         task_session,
@@ -246,18 +249,16 @@ def mark_not_observed(
         source_type="manual",
         reason=reason,
     )
-    before = history[0].value if history and history[0].value else "no value"    
     add_audit_log(
         db,
         session_id,
         "field_not_observed",
-        f"{field_id}: not observed ({reason})",
+        f"{field_id}: {before} -> not observed ({reason})",
         actor=f"worker:{task_session.worker_id}",
         step_id=_step_for_field(definition, field_id),
     )
     db.commit()
     return _field_read(field, observation, db)
-
 
 def get_history(session_id: int, field_id: str, db: Session) -> list[ObservationRead]:
     task_session = _load_session(session_id, db)
