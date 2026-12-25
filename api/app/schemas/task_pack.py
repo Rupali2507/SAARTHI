@@ -10,6 +10,7 @@ class TaskStep(BaseModel):
     mandatory: bool = True  # mandatory steps cannot be skipped
     after: list[str] = Field(default_factory=list)  # step ids that must be done first
     field_ids: list[str] = Field(default_factory=list)
+    instruction_hi: str | None = None
 
 
 class TaskField(BaseModel):
@@ -18,6 +19,7 @@ class TaskField(BaseModel):
     type: str
     required: bool = True
     unit: str | None = None
+    label_hi: str | None = None
 
 
 class SuppliedAsset(BaseModel):

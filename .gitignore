@@ -68,3 +68,13 @@ Thumbs.db
 api.zip
 packs.zip
 *.db.bak
+
+scripts
+*.wav
+*.mp4
+voice_test_recordings
+*.txt
+testclips/*.m4a
+testclips/.cache/
+testclips/.wav/
+uploads/

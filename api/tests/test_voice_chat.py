@@ -20,7 +20,7 @@ def speak(client, new_session, monkeypatch):
         nonlocal count
         count += 1
         monkeypatch.setattr(
-            transcribe_service, "run_whisper", lambda path: {"text": text}
+            transcribe_service, "run_whisper", lambda path, prompt=None: {"text": text}
         )
         # Extra bytes make every clip different, so none counts as a duplicate.
         clip = recording(loud) + bytes(count * 2)

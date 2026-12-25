@@ -35,5 +35,5 @@ def test_the_laptop_takes_over_when_groq_fails(monkeypatch, tmp_path):
         raise httpx.ConnectError("offline")
 
     path = use_groq(monkeypatch, tmp_path, reply)
-    monkeypatch.setattr(stt, "run_local", lambda p: {"text": "x", "provider": "local"})
+    monkeypatch.setattr(stt, "run_local", lambda p, prompt=None: {"text": "x", "provider": "local"})
     assert stt.run_whisper(path)["fallback_from"] == "groq"

@@ -1,15 +1,17 @@
 """The conversation layer: read the intent, act on the current step, reply."""
+
 import json
-import re 
-from api.app.services.numbers import extract_numbers, extract_unit, format_number
+import re
 
 from sqlmodel import Session, select
 
 from api.app.models import Message, Observation, TaskSession
 from api.app.schemas.message import ChatReply, MessageRead, MessageSend
 from api.app.schemas.task_session import FieldSet
-from api.app.services import evidence_service, llm,transcribe_service
+from api.app.services import evidence_service, llm, replies, transcribe_service
 from api.app.services.intents import detect_intent
+from api.app.services.numbers import extract_numbers, extract_unit, format_number
+from api.app.services.replies import say
 from api.app.services.step_rules import MoveError, StepState
 from api.app.services.task_session_service import (
     add_audit_log,
@@ -17,21 +19,11 @@ from api.app.services.task_session_service import (
     move_step,
 )
 
-# Fixed wording: the copilot never generates its own answer to these.
-REFUSAL = (
-    "I cannot give a safety, technical or compliance conclusion. "
-    "Please ask a qualified reviewer."
-)
-CORRECTION_PROMPT = "What is the correct value for"
+# The copilot's wording lives in replies.py (English and Hindi). It never writes its own.
 # Only the plain rules may act on these, because they change the record.
 NEEDS_EXACT_WORDS = {"skip", "correction", "dont_know"}
-CONFIRM_HINT = (
-    "I have not changed anything. To skip, say 'skip'. To fix a value, say "
-    "'that was wrong'. If you cannot tell, say 'I don't know'."
-)
 YES = {"yes", "yes it is", "correct", "haan", "ha", "ji", "ji haan", "sahi hai", "हाँ", "हां", "जी", "सही है"}
 NO = {"no", "wrong", "nahi", "nahin", "galat", "galat hai", "नहीं", "गलत", "गलत है"}
-UNCLEAR = "I could not hear that clearly. Please say it again, or type it."
 
 
 def _yes_or_no(text: str) -> str | None:
@@ -53,22 +45,40 @@ def _pending(session_id: int, db: Session) -> dict | None:
     return json.loads(last.pending) if last and last.pending else None
 
 
+def _label(session_id: int, field, db: Session) -> str:
+    """The field's name in the worker's language (label_hi in the pack), else its label."""
+    if replies.current_language() == "en":
+        return field.label
+    definition = evidence_service._definition(db.get(TaskSession, session_id), db)
+    item = next((f for f in definition["fields"] if f["id"] == field.field_id), {})
+    return item.get("label_hi") or field.label
+
+
+def _instruction(session_id: int, step, db: Session) -> str:
+    """The step's instruction in the worker's language (instruction_hi), else English."""
+    if replies.current_language() != "en":
+        definition = evidence_service._definition(db.get(TaskSession, session_id), db)
+        item = next((s for s in definition["steps"] if s["id"] == step.step_id), {})
+        if item.get("instruction_hi"):
+            return item["instruction_hi"]
+    return llm.rephrase(step.instruction, session_id, db)
+
+
 def _apply_answer(session_id: int, step, answer: str, pending: dict, db: Session):
     """Yes saves the value with its recording. No saves nothing."""
     if answer == "reject":
-        return "Okay, I saved nothing. Please say it again or type it.", []
+        return say("rejected"), []
     field_id = pending["field_id"]
     data = FieldSet(
         value=pending["value"],
         source_type="voice",
         source_ref=f"evidence {pending['evidence_id']}",
     )
-    evidence_service.set_field(
-        session_id, field_id, data, db, audio_id=pending["evidence_id"]
-    )
+    evidence_service.set_field(session_id, field_id, data, db, audio_id=pending["evidence_id"])
     if step and field_id in step.field_ids:
         _finish_step_if_complete(session_id, step.step_id, db)
-    return f"Saved. {_prompt(session_id, db)}", [field_id]
+    return say("saved", prompt=_prompt(session_id, db)), [field_id]
+
 
 def _current_step(session_id: int, db: Session):
     """The step the chat is on. Optional steps come after all mandatory ones."""
@@ -78,9 +88,7 @@ def _current_step(session_id: int, db: Session):
     finished = (StepState.captured, StepState.skipped_with_reason)
     if any(s.mandatory and s.state not in finished for s in detail.steps):
         return None
-    return next(
-        (s for s in detail.steps if s.state == "pending" and not s.locked), None
-    )
+    return next((s for s in detail.steps if s.state == "pending" and not s.locked), None)
 
 
 def _no_step_reply(session_id: int, db: Session) -> str:
@@ -90,8 +98,8 @@ def _no_step_reply(session_id: int, db: Session) -> str:
         if s.state in (StepState.needs_attention, StepState.escalated)
     ]
     if stuck:
-        return f"Please check these steps in the checklist: {', '.join(stuck)}."
-    return "All mandatory steps are done. Please review and submit."
+        return say("check_steps", steps=", ".join(stuck))
+    return say("all_done")
 
 
 def _prompt(session_id: int, db: Session) -> str:
@@ -99,19 +107,20 @@ def _prompt(session_id: int, db: Session) -> str:
     step = _current_step(session_id, db)
     if step is None:
         return _no_step_reply(session_id, db)
-    instruction = llm.rephrase(step.instruction, session_id, db)
+    instruction = _instruction(session_id, step, db)
     if not step.mandatory:
-        return (
-            f"All mandatory steps are done. Optional: {instruction.rstrip('.')}. "
-            "Send your note, say 'skip', or submit."
-        )
+        return say("prompt_optional", instruction=instruction.rstrip(".।"))
     missing = [
-        f.label
+        _label(session_id, f, db)
         for f in evidence_service.get_fields(session_id, db)
         if f.field_id in step.field_ids and f.status is None
     ]
     if missing:
-        return f"{instruction.rstrip('.')}. Please tell me: {', '.join(missing)}."
+        return say(
+            "prompt_missing",
+            instruction=instruction.rstrip(".।"),
+            labels=", ".join(missing),
+        )
     return instruction
 
 
@@ -136,63 +145,61 @@ def _correcting(session_id: int, db: Session) -> bool:
         .order_by(Message.id.desc())
     )
     last = db.exec(query).first()
-    return bool(last and last.text.startswith(CORRECTION_PROMPT))
+    return bool(last and replies.starts_a_correction(last.text))
 
-def _read_number(text: str, field) -> tuple[str | None, str]:
+
+def _read_number(text: str, field, label: str) -> tuple[str | None, str]:
     """(value, "") if exactly one number fits the field, else (None, what to say)."""
     numbers = extract_numbers(text)
     if len(numbers) != 1:  # never guess between numbers
-        return None, f"Please give one number for {field.label}."
+        return None, say("one_number", label=label)
     unit = extract_unit(text)
     if unit and field.unit and unit.lower() != field.unit.lower():
-        return None, f"{field.label} is measured in {field.unit}. Please check."
+        return None, say("wrong_unit", label=label, unit=field.unit)
     return format_number(numbers[0]), ""
+
+
 def _correct(session_id: int, intent: str, text: str, db: Session):
     """Replace the most recently recorded value. The old one stays in history."""
     query = (
-        select(Observation)
-        .where(Observation.task_session_id == session_id)
-        .order_by(Observation.id.desc())
+        select(Observation).where(Observation.task_session_id == session_id).order_by(Observation.id.desc())
     )
     last = db.exec(query).first()
     if last is None:
-        return f"There is nothing to correct yet. {_prompt(session_id, db)}", []
+        return say("nothing_to_correct", prompt=_prompt(session_id, db)), []
 
-    field = next(
-        f
-        for f in evidence_service.get_fields(session_id, db)
-        if f.field_id == last.field_id
-    )
-    ask = f"{CORRECTION_PROMPT} {field.label}?"
+    field = next(f for f in evidence_service.get_fields(session_id, db) if f.field_id == last.field_id)
+    label = _label(session_id, field, db)
+    ask = say("correct_ask", label=label)
 
     if intent == "dont_know":
         evidence_service.mark_not_observed(session_id, field.field_id, text, db)
     else:
         value = text
         if field.type == "number":
-            value, problem = _read_number(text, field)
+            value, problem = _read_number(text, field, label)
             if value is None:
-                return f"{ask} {problem}", []            
+                return f"{ask} {problem}", []
         elif intent == "correction":  # the new text comes in the next message
             return ask, []
         data = FieldSet(value=value, source_type="manual")
         evidence_service.set_field(session_id, field.field_id, data, db)
 
-    return f"Corrected. {_prompt(session_id, db)}", [field.field_id]
+    return say("corrected", prompt=_prompt(session_id, db)), [field.field_id]
 
 
 def _act(session_id: int, step, detected: dict, text: str, db: Session):
     """Do what the message asks. Returns (reply text, field ids that changed)."""
     intent = detected["label"]
     if intent == "ask_conclusion":
-        return REFUSAL, []
+        return say("refusal"), []
     if detected["method"] == "llm" and intent in NEEDS_EXACT_WORDS:
-        return CONFIRM_HINT, []
+        return say("confirm_hint"), []
     answering = intent in ("provide_observation", "dont_know")
     if intent == "correction" or (answering and _correcting(session_id, db)):
         return _correct(session_id, intent, text, db)
     if intent == "go_back":
-        return "Please pick the earlier step in the checklist.", []
+        return say("go_back"), []
     if intent == "other" or step is None:
         return _prompt(session_id, db), []
     if intent in ("repeat", "what_is_needed"):
@@ -213,21 +220,21 @@ def _act(session_id: int, step, detected: dict, text: str, db: Session):
         note = evidence_service.NoteCreate(step_id=step.step_id, content=text)
         evidence_service.add_note(session_id, note, db)
     elif len(mine) > 1:
-        return "This step has several values. Please use the form.", []
+        return say("several_values"), []
     elif intent == "dont_know":
         evidence_service.mark_not_observed(session_id, mine[0].field_id, text, db)
     else:
         value = text
         if mine[0].type == "number":
-            value, problem = _read_number(text, mine[0])
+            value, problem = _read_number(text, mine[0], _label(session_id, mine[0], db))
             if value is None:
-                return f"{problem}", []            
+                return problem, []
         data = FieldSet(value=value, source_type="manual")
         evidence_service.set_field(session_id, mine[0].field_id, data, db)
 
     _finish_step_if_complete(session_id, step.step_id, db)
     changed = [f.field_id for f in mine]
-    return f"Recorded. {_prompt(session_id, db)}", changed
+    return say("recorded", prompt=_prompt(session_id, db)), changed
 
 
 def _save(db: Session, session_id: int, actor: str, **values) -> MessageRead:
@@ -253,13 +260,12 @@ def send_message(session_id: int, data: MessageSend, db: Session) -> ChatReply:
     if not task_session:
         raise ValueError("Task session not found")
     if task_session.status == "submitted":
-        raise MoveError(
-            409, "session_closed", "This session has already been submitted"
-        )
+        raise MoveError(409, "session_closed", "This session has already been submitted")
     text = data.text.strip()
     if not text:
         raise MoveError(422, "invalid_value", "The message cannot be empty")
 
+    replies.set_language(replies.pick_language(data.lang, text))
     step = _current_step(session_id, db)
     if data.step_id and (step is None or data.step_id != step.step_id):
         raise MoveError(409, "wrong_step", "That is not the current step")
@@ -271,8 +277,8 @@ def send_message(session_id: int, data: MessageSend, db: Session) -> ChatReply:
     if answer:
         intent = {"label": answer, "confidence": 0.9, "method": "rule"}
     else:
-        intent = llm.refine_intent(text, detect_intent(text), session_id, db)    
-    lang = "en" if data.lang == "auto" else data.lang
+        intent = llm.refine_intent(text, detect_intent(text), session_id, db)
+    lang = replies.current_language()
     step_id = step.step_id if step else None
     worker_message = _save(
         db,
@@ -295,25 +301,23 @@ def send_message(session_id: int, data: MessageSend, db: Session) -> ChatReply:
         step_id=step_id,
         sender="copilot",
         text=reply,
-        lang="en",
+        lang=lang,
     )
     return ChatReply(
         worker_message=worker_message,
         copilot_message=copilot_message,
         intent=intent,
-        observations=[
-            evidence_service.get_history(session_id, field_id, db)[0]
-            for field_id in changed
-        ],
+        observations=[evidence_service.get_history(session_id, field_id, db)[0] for field_id in changed],
         session=get_session_detail(session_id, db),
     )
+
 
 def _read_back(session_id: int, step, intent: str, heard: str, db: Session):
     """What to ask about a clear recording. Returns (reply, what is pending)."""
     if intent == "ask_conclusion":
-        return REFUSAL, None
+        return say("refusal"), None
     if intent == "dont_know":
-        return "If you cannot tell, please type 'I don't know'.", None
+        return say("type_dont_know"), None
     if intent not in ("provide_observation", "correction"):
         return _prompt(session_id, db), None
 
@@ -329,27 +333,30 @@ def _read_back(session_id: int, step, intent: str, heard: str, db: Session):
     else:
         mine = [f for f in fields if step and f.field_id in step.field_ids]
     if len(mine) != 1:
-        return "I cannot fill this by voice. Please type it.", None
+        return say("cannot_voice"), None
 
     field, value = mine[0], heard
+    label = _label(session_id, field, db)
     if field.type == "number":
-        value, problem = _read_number(heard, field)
+        value, problem = _read_number(heard, field, label)
         if value is None:
             return problem, None
     elif intent == "correction":
-        return f"{CORRECTION_PROMPT} {field.label}?", None
+        return say("correct_ask", label=label), None
     unit = f" {field.unit}" if field.unit else ""
-    reply = f"I heard {field.label}: {value}{unit}. Is that right? Say yes or no."
+    reply = say("read_back", label=label, value=value, unit=unit)
     return reply, {"field_id": field.field_id, "value": value}
 
 
-def send_voice(session_id: int, evidence_id: int, db: Session) -> ChatReply:
+def send_voice(session_id: int, evidence_id: int, db: Session, requested: str = "auto") -> ChatReply:
     """A recording as a chat message. A value is saved only after a yes."""
     # Checks the session and the evidence, and applies the noise gate.
     evidence = transcribe_service.transcribe(session_id, evidence_id, db)
     worker = f"worker:{db.get(TaskSession, session_id).worker_id}"
     transcript = evidence.transcript
     heard = transcript["text"]
+    lang = replies.pick_language(requested, heard, transcript.get("language"))
+    replies.set_language(lang)
     step = _current_step(session_id, db)
     if step and step.state == "pending":
         move_step(session_id, step.step_id, StepState.active, None, db)
@@ -369,14 +376,14 @@ def send_voice(session_id: int, evidence_id: int, db: Session) -> ChatReply:
         step_id=step_id,
         sender="worker",
         text=heard or "(unclear recording)",
-        lang=transcript.get("language") or "en",
+        lang=lang,
         intent=intent["label"],
     )
 
     changed, question = [], None
     if not clear:
         # An unclear "yes" must not lose the question that is still open.
-        reply, question = UNCLEAR, pending
+        reply, question = say("unclear"), pending
     elif answer:
         reply, changed = _apply_answer(session_id, step, answer, pending, db)
     else:
@@ -391,26 +398,20 @@ def send_voice(session_id: int, evidence_id: int, db: Session) -> ChatReply:
         step_id=step_id,
         sender="copilot",
         text=reply,
-        lang="en",
+        lang=lang,
         pending=json.dumps(question, ensure_ascii=False) if question else None,
     )
     return ChatReply(
         worker_message=worker_message,
         copilot_message=copilot_message,
         intent=intent,
-        observations=[
-            evidence_service.get_history(session_id, field_id, db)[0]
-            for field_id in changed
-        ],
+        observations=[evidence_service.get_history(session_id, field_id, db)[0] for field_id in changed],
         session=get_session_detail(session_id, db),
     )
+
 
 def list_messages(session_id: int, db: Session) -> list[MessageRead]:
     if not db.get(TaskSession, session_id):
         raise ValueError("Task session not found")
-    query = (
-        select(Message)
-        .where(Message.task_session_id == session_id)
-        .order_by(Message.id)
-    )
+    query = select(Message).where(Message.task_session_id == session_id).order_by(Message.id)
     return [MessageRead(**row.model_dump()) for row in db.exec(query).all()]

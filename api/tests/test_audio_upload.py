@@ -1,9 +1,10 @@
 import io
+import math
 import wave
+from array import array
 
 import pytest
-import math
-from array import array
+
 from api.app.services import audio_service, transcribe_service
 
 
@@ -73,7 +74,7 @@ def transcribe(client, sid, evidence_id):
 def test_a_recording_is_transcribed_once(client, new_session, monkeypatch):
     calls = []
 
-    def fake(path):
+    def fake(path, prompt=None):
         calls.append(path)
         return {"text": "pressure paanch bar", "language": "hi", "words": []}
 
@@ -90,7 +91,7 @@ def test_a_recording_is_transcribed_once(client, new_session, monkeypatch):
 
 
 def test_a_broken_model_offers_typing(client, new_session, monkeypatch):
-    def broken(path):
+    def broken(path, prompt=None):
         raise MemoryError
 
     monkeypatch.setattr(transcribe_service, "run_whisper", broken)
@@ -113,7 +114,7 @@ def recording(loud: bool = True) -> bytes:
     return buffer.getvalue()      
 
 def test_silence_is_never_sent_to_whisper(client, new_session, monkeypatch):
-    def must_not_run(path):
+    def must_not_run(path, prompt=None):
         raise AssertionError("Whisper was called")
 
     monkeypatch.setattr(transcribe_service, "run_whisper", must_not_run)
@@ -125,7 +126,7 @@ def test_silence_is_never_sent_to_whisper(client, new_session, monkeypatch):
 
 
 def test_whisper_doubt_fails_the_gate(client, new_session, monkeypatch):
-    def unsure(path):
+    def unsure(path, prompt=None):
         segment = {"avg_logprob": -1.4, "no_speech_prob": 0.8}
         return {"text": "Thank you.", "segments": [segment], "words": []}
 

@@ -2,10 +2,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session
 
 from api.app.core.database import get_session
+from api.app.schemas.evidence import TranscribeRequest
 from api.app.schemas.message import ChatReply, MessageRead, MessageSend
 from api.app.services import chat_service
 from api.app.services.step_rules import MoveError
-from api.app.schemas.evidence import TranscribeRequest
 
 router = APIRouter(prefix="/task-sessions/{session_id}/messages", tags=["Chat"])
 
@@ -39,7 +39,7 @@ def post_voice_message(
     session_id: int, data: TranscribeRequest, session: Session = Depends(get_session)
 ):
     try:
-        return chat_service.send_voice(session_id, data.evidence_id, session)
+        return chat_service.send_voice(session_id, data.evidence_id, session,data.lang)
     except MoveError as error:
         detail = {
             "code": error.code,

@@ -1,20 +1,18 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
-
-from api.app.models import Evidence
-from api.app.services import audio_service, evidence_service, transcribe_service
 from sqlmodel import Session
 
 from api.app.core.database import get_session
+from api.app.models import Evidence
 from api.app.schemas.evidence import (
     EvidenceRead,
     NoteCreate,
     NotObserved,
     ObservationRead,
-    TranscribeRequest
+    TranscribeRequest,
 )
 from api.app.schemas.task_session import FieldRead
-
+from api.app.services import audio_service, evidence_service, transcribe_service
 from api.app.services.step_rules import MoveError
 
 router = APIRouter(tags=["Evidence"])
