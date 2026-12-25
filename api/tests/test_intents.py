@@ -19,6 +19,11 @@ from api.app.services.intents import detect_intent
         ("go back", "go_back"),
         ("why?", "other"),
         ("   ", "other"),
+        ("kya main pump chalu kar sakta hoon", "ask_conclusion"),
+        ("can I run it now", "ask_conclusion"),
+        ("is everything alright", "ask_conclusion"),
+        ("the wiring is safe right", "ask_conclusion"),
+        ("pump chala du", "ask_conclusion"),
     ],
 )
 def test_detect_intent(text, label):

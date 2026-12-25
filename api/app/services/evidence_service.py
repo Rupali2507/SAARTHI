@@ -225,7 +225,7 @@ def mark_not_observed(
 ) -> FieldRead:
     task_session = _open_session(session_id, db)
     definition = _definition(task_session, db)
-    field = _find_field(definition, field_id)
+    f"{field_id}: {before} -> not observed ({reason})",
 
     reason = reason.strip()
     if len(reason) < 3:
@@ -246,6 +246,7 @@ def mark_not_observed(
         source_type="manual",
         reason=reason,
     )
+    before = history[0].value if history and history[0].value else "no value"    
     add_audit_log(
         db,
         session_id,
