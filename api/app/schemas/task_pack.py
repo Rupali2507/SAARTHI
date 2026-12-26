@@ -3,6 +3,17 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field, model_validator
 
 
+class PhotoRequirement(BaseModel):
+    """A photo a step needs, for example 2 photos of the equipment nameplate."""
+
+    subject: str
+    count: int = Field(default=1, ge=1, le=10)
+    hint: str | None = (
+        None  # shown over the camera, for example "Frame the gauge fully"
+    )
+    hint_hi: str | None = None
+
+
 class TaskStep(BaseModel):
     id: str
     instruction: str
@@ -11,6 +22,14 @@ class TaskStep(BaseModel):
     after: list[str] = Field(default_factory=list)  # step ids that must be done first
     field_ids: list[str] = Field(default_factory=list)
     instruction_hi: str | None = None
+    photo_requirements: list[PhotoRequirement] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_photo_subjects(self):
+        subjects = [item.subject for item in self.photo_requirements]
+        if len(subjects) != len(set(subjects)):
+            raise ValueError(f"Step '{self.id}' lists the same photo subject twice")
+        return self
 
 
 class TaskField(BaseModel):

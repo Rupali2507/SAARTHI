@@ -73,7 +73,9 @@ def test_metadata_is_removed(client, new_session):
     original = picture(exif=True)
     assert b"SecretPhoneMaker" in original
     saved = upload(client, new_session["id"], original).json()
-    assert b"SecretPhoneMaker" not in client.get(f"/evidence/{saved['id']}/file").content
+    assert (
+        b"SecretPhoneMaker" not in client.get(f"/evidence/{saved['id']}/file").content
+    )
 
 
 def test_the_same_photo_is_rejected(client, new_session):

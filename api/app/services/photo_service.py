@@ -12,7 +12,12 @@ from sqlmodel import Session, select
 
 from api.app.models import Evidence
 from api.app.schemas.evidence import EvidenceRead
-from api.app.services import audio_service, evidence_service, photo_quality
+from api.app.services import (
+    audio_service,
+    evidence_service,
+    photo_quality,
+    photo_requirements,
+)
 from api.app.services.step_rules import MoveError
 from api.app.services.task_session_service import add_audit_log
 
@@ -58,12 +63,23 @@ def save_photo(
     content_type: str | None,
     data: bytes,
     capture_method: str,
+    subject: str | None,
     db: Session,
 ) -> EvidenceRead:
     task_session = evidence_service._open_session(session_id, db)
     definition = evidence_service._definition(task_session, db)
     if step_id and step_id not in {s["id"] for s in definition["steps"]}:
         raise ValueError(f"Step '{step_id}' is not part of this session")
+    if subject:
+        step = next((s for s in definition["steps"] if s["id"] == step_id), None)
+        subjects = [r["subject"] for r in (step or {}).get("photo_requirements", [])]
+        if subject not in subjects:
+            raise MoveError(
+                422,
+                "invalid_value",
+                "This step does not ask for that kind of photo",
+                {"subjects": subjects},
+            )
     if (content_type or "").lower() not in MIMES:
         raise MoveError(415, "unsupported_media_type", "Send a JPG or PNG photo")
     if capture_method not in CAPTURE_METHODS:
@@ -128,6 +144,7 @@ def save_photo(
         size_bytes=len(cleaned),
         sha256=digest,
         quality=json.dumps(quality),
+        subject=subject,
     )
     if reasons:
         add_audit_log(
@@ -138,6 +155,69 @@ def save_photo(
             actor="system",
             step_id=step_id,
         )
+    db.commit()
+    db.refresh(evidence)
+    return EvidenceRead(**evidence.model_dump())
+
+
+def report_unavailable(
+    session_id: int,
+    step_id: str,
+    reason: str,
+    subject: str | None,
+    db: Session,
+) -> EvidenceRead:
+    """The worker could not take a required photo. Keep the reason and what was tried."""
+    task_session = evidence_service._open_session(session_id, db)
+    definition = evidence_service._definition(task_session, db)
+    step = next((s for s in definition["steps"] if s["id"] == step_id), None)
+    if step is None:
+        raise ValueError(f"Step '{step_id}' is not part of this session")
+
+    requirements = step.get("photo_requirements", [])
+    if not requirements:
+        raise MoveError(422, "invalid_value", "This step does not ask for a photo")
+    subjects = [r["subject"] for r in requirements]
+    if subject is None and len(subjects) == 1:
+        subject = subjects[0]
+    if subject not in subjects:
+        raise MoveError(
+            422,
+            "invalid_value",
+            "Say which photo could not be taken",
+            {"subjects": subjects},
+        )
+    reason = reason.strip()
+    if len(reason) < 5:
+        raise MoveError(422, "reason_required", "Please say why (at least 5 letters)")
+
+    for entry in photo_requirements.step_progress(db, session_id, step):
+        if entry["subject"] == subject and entry["waived"]:
+            raise MoveError(409, "already_recorded", "This was already reported")
+
+    attempts = [
+        photo
+        for photo in _photos(session_id, db)
+        if photo.step_id == step_id and photo.subject in (subject, None)
+    ]
+    rejected = sum(1 for photo in attempts if not json.loads(photo.quality)["passed"])
+    evidence = evidence_service._add_evidence(
+        db,
+        task_session,
+        step_id=step_id,
+        type="exception",
+        capture_method="typed",
+        content=f"Photo not captured ({subject}): {reason}",
+        subject=subject,
+    )
+    add_audit_log(
+        db,
+        session_id,
+        "photo_unavailable",
+        f"{step_id} / {subject}: {reason} ({rejected} rejected attempts)",
+        actor=f"worker:{task_session.worker_id}",
+        step_id=step_id,
+    )
     db.commit()
     db.refresh(evidence)
     return EvidenceRead(**evidence.model_dump())

@@ -1,6 +1,6 @@
 {
   "pack_id": "EQUIPMENT_CHECK_001",
-  "version": 2,
+  "version": 3,
   "title": "Equipment Condition Check",
   "steps": [
     {
@@ -12,7 +12,15 @@
       "required_evidence_types": [
         "photo"
       ],
-      "instruction_hi": "उपकरण की पहचान दर्ज करें"
+      "instruction_hi": "उपकरण की पहचान दर्ज करें",
+      "photo_requirements": [
+        {
+          "subject": "equipment nameplate",
+          "count": 1,
+          "hint": "Frame the whole nameplate",
+          "hint_hi": "पूरी नेमप्लेट फ्रेम में रखें"
+        }
+      ]
     },
     {
       "id": "step_2",
@@ -24,7 +32,15 @@
         "photo",
         "text"
       ],
-      "instruction_hi": "उपकरण की स्थिति की जाँच करें"
+      "instruction_hi": "उपकरण की स्थिति की जाँच करें",
+      "photo_requirements": [
+        {
+          "subject": "temperature gauge",
+          "count": 1,
+          "hint": "Frame the whole gauge so the needle is visible",
+          "hint_hi": "पूरा गेज फ्रेम में रखें ताकि सुई दिखे"
+        }
+      ]
     }
   ],
   "fields": [

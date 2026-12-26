@@ -24,3 +24,4 @@ class Evidence(SQLModel, table=True):
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     transcript: str | None = Field(default=None, sa_type=Text)  # JSON text
     quality: str | None = Field(default=None, sa_type=Text)  # JSON text, photos
+    subject: str | None = None  # which photo requirement of the step this answers

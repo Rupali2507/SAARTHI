@@ -29,6 +29,18 @@ class StepMove(SQLModel):
     reason: str | None = None
 
 
+class PhotoProgress(SQLModel):
+    """How far a step is towards the photos it asks for."""
+
+    subject: str
+    hint: str | None = None
+    hint_hi: str | None = None
+    need: int
+    have: int
+    waived: bool  # the worker said it could not be captured, and why
+    met: bool
+
+
 class StepStatusRead(SQLModel):
     step_id: str
     instruction: str = ""
@@ -39,6 +51,7 @@ class StepStatusRead(SQLModel):
     locked: bool
     locked_by: list[str]
     field_ids: list[str] = []
+    photos: list[PhotoProgress] = []
     reason: str | None = None
     updated_at: datetime
 

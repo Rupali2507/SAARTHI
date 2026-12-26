@@ -1,7 +1,9 @@
+from pathlib import Path
+
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from sqlmodel import Session
-from pathlib import Path
+
 from api.app.core.database import get_session
 from api.app.models import Evidence
 from api.app.schemas.evidence import (
@@ -9,10 +11,16 @@ from api.app.schemas.evidence import (
     NoteCreate,
     NotObserved,
     ObservationRead,
+    PhotoException,
     TranscribeRequest,
 )
 from api.app.schemas.task_session import FieldRead
-from api.app.services import audio_service, evidence_service, transcribe_service, photo_service
+from api.app.services import (
+    audio_service,
+    evidence_service,
+    photo_service,
+    transcribe_service,
+)
 from api.app.services.step_rules import MoveError
 
 router = APIRouter(tags=["Evidence"])
@@ -92,6 +100,7 @@ def upload_file(
     file: UploadFile = File(...),
     step_id: str | None = Form(None),
     capture_method: str = Form("camera"),  # photos only
+    subject: str | None = Form(None),
     session: Session = Depends(get_session),
 ):
     """One endpoint for recordings and photos; the content type decides."""
@@ -105,6 +114,7 @@ def upload_file(
             file.content_type,
             data,
             capture_method,
+            subject,
             session,
         )
     return _run(
@@ -131,6 +141,7 @@ def read_evidence_file(
         path = photo_service.display_path(path)
     return FileResponse(path, media_type=evidence.mime)
 
+
 @router.post("/task-sessions/{session_id}/transcribe", response_model=EvidenceRead)
 def transcribe_audio(
     session_id: int,
@@ -138,3 +149,25 @@ def transcribe_audio(
     session: Session = Depends(get_session),
 ):
     return _run(transcribe_service.transcribe, session_id, data.evidence_id, session)
+
+
+@router.post(
+    "/task-sessions/{session_id}/steps/{step_id}/photo-exception",
+    response_model=EvidenceRead,
+    status_code=201,
+)
+def photo_exception(
+    session_id: int,
+    step_id: str,
+    data: PhotoException,
+    session: Session = Depends(get_session),
+):
+    """The worker could not take a required photo. The reason lets the step be completed."""
+    return _run(
+        photo_service.report_unavailable,
+        session_id,
+        step_id,
+        data.reason,
+        data.subject,
+        session,
+    )
