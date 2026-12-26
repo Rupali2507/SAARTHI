@@ -74,7 +74,15 @@ def _evidence_ids(observation_id: int, db: Session) -> list[int]:
     return list(db.exec(query).all())
 
 
-def _add_evidence(db: Session, task_session: TaskSession, **values) -> Evidence:
+def check_not_replaced(evidence: Evidence) -> None:
+    """A blurred photo's original has no file any more: work on the new one."""
+    if evidence.type == "photo" and evidence.file_path is None:
+        raise MoveError(409, "replaced", "This photo was replaced by a blurred copy")
+
+
+def _add_evidence(
+    db: Session, task_session: TaskSession, actor: str | None = None, **values
+) -> Evidence:
     """Store one evidence row and record its fingerprint in the audit chain."""
     content = values.get("content")
     digest = values.pop("sha256", None)  # uploads pass the file's own hash
@@ -88,7 +96,7 @@ def _add_evidence(db: Session, task_session: TaskSession, **values) -> Evidence:
         task_session.id,
         "evidence_added",
         f"evidence {evidence.id} ({evidence.type}) sha256={evidence.sha256}",
-        actor=f"worker:{task_session.worker_id}",
+        actor=actor or f"worker:{task_session.worker_id}",
         step_id=evidence.step_id,
     )
     return evidence
@@ -137,6 +145,7 @@ def _field_read(field: dict, row: Observation | None, db: Session) -> FieldRead:
     result = FieldRead(
         field_id=field["id"],
         label=field["label"],
+        label_hi=field.get("label_hi"),
         type=field["type"],
         required=field.get("required", True),
         unit=field.get("unit"),

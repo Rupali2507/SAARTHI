@@ -1,11 +1,30 @@
+# web server and API
 fastapi
 uvicorn[standard]
-sqlmodel
-alembic
-pydantic-settings
 python-multipart
 
-pytest
-httpx
+# database
+sqlmodel
+alembic
+
+# settings and outside calls
+pydantic-settings
 python-dotenv
+httpx
+
+# speech
+faster-whisper
+
+# photos
+numpy
+opencv-python-headless
+pillow
+
+# tests and lint
+pytest
 ruff
+
+
+# documents and OCR
+pymupdf
+pytesseract

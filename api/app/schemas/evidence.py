@@ -16,6 +16,15 @@ class NotObserved(SQLModel):
     reason: str
 
 
+class PhotoException(SQLModel):
+    """The worker could not take a required photo. The reason is kept in the record."""
+
+    reason: str
+    subject: str | None = (
+        None  # needed only when the step asks for more than one kind of photo
+    )
+
+
 class TranscribeRequest(SQLModel):
     evidence_id: int
     lang: Literal["en", "hi", "auto"] = "auto"
@@ -35,11 +44,15 @@ class EvidenceRead(SQLModel):
     mime: str | None = None
     size_bytes: int | None = None
     transcript: dict | None = None
+    quality: dict | None = None
+    subject: str | None = None
+    ocr: dict | None = None
+    description: dict | None = None
 
-    @field_validator("transcript", mode="before")
+    @field_validator("transcript", "quality", "ocr", "description", mode="before")
     @classmethod
-    def read_transcript(cls, value):
-        """The database keeps the transcript as JSON text."""
+    def read_json(cls, value):
+        """The database keeps these as JSON text."""
         return json.loads(value) if isinstance(value, str) else value
 
 

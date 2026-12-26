@@ -54,6 +54,7 @@ def save_audio(
     content_type: str | None,
     data: bytes,
     db: Session,
+    supplied: str | None = None,  # pack asset id; only the server sets this
 ) -> EvidenceRead:
     task_session = evidence_service._open_session(session_id, db)
     definition = evidence_service._definition(task_session, db)
@@ -94,7 +95,9 @@ def save_audio(
         task_session,
         step_id=step_id,
         type="audio",
-        capture_method="microphone",
+        capture_method="pack" if supplied else "microphone",
+        source_ref=f"pack:{supplied}" if supplied else None,
+        actor="system" if supplied else None,
         file_path=str(path),
         mime=mime,
         size_bytes=len(data),

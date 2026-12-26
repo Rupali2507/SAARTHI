@@ -11,12 +11,16 @@ flowchart LR
   Phone[Worker phone / Reviewer browser] --> Web[Next.js web app]
   Web -->|REST, /api-proxy for phone testing| API[FastAPI routers]
   API --> Services[Service layer]
-  Packs[packs/*.json] --> Services
+  Packs[packs/*.json and assets] --> Services
   Services --> DB[(SQLite)]
-  Services --> Files[Uploaded audio files]
+  Services --> Files[Uploaded audio, photos and documents]
   Services -->|convert to 16 kHz WAV| FF[ffmpeg]
+  Services -->|quality checks| CV[OpenCV]
+  Services -->|PDF pages| PDF[PyMuPDF]
+  Services -->|printed text| OCR[Tesseract, eng and hin]
   Services -->|speech to text| STT[faster-whisper local, or Groq Whisper]
   Services -->|intent fallback, rephrasing| LLM[LLM API, Groq by default]
+  Services -->|optional photo description| Vision[Groq vision model]
 ```
 
 ## Code layout
@@ -32,7 +36,7 @@ flowchart LR
 
 ## Database tables
 
-Worker, TaskPack, TaskSession, StepStatus, Observation, Evidence, Message, AuditLog and CallMetric.
+Worker, TaskPack, TaskSession, StepStatus, Observation, Evidence, Region, Message, AuditLog and CallMetric.
 
 ## Voice flow
 
@@ -42,6 +46,16 @@ Worker, TaskPack, TaskSession, StepStatus, Observation, Evidence, Message, Audit
 4. Speech is transcribed. Groq is used when `STT_PROVIDER=groq`, with local faster-whisper as the fallback; otherwise transcription is local.
 5. The copilot reads a value back. It is saved only after a yes.
 6. If transcription fails, the worker is asked to type.
+
+## Photo and document flow
+
+1. The worker takes or chooses a photo, or uploads a PDF, JPG or PNG document.
+2. Location metadata is removed from images. Original PDFs are kept unchanged.
+3. Photos and document pages get quality checks. Rejected ones stay on record with a reason.
+4. A step with required photos cannot be completed until they are accepted or the worker records why they could not be taken.
+5. Text is read from a PDF's text layer, or with Tesseract.
+6. The worker can mark a box around a reading, or blur part of their own photo. Blurring deletes the unblurred files.
+7. Files supplied by a task pack are attached as reference evidence and never count as the worker's own photos.
 
 ## Main API routes
 
@@ -54,6 +68,8 @@ Worker, TaskPack, TaskSession, StepStatus, Observation, Evidence, Message, Audit
 - `/task-sessions/{id}/evidence`, `evidence/upload`, `transcribe`
 - `/task-sessions/{id}/timeline`, `audit/verify`, `metrics`
 - `GET /evidence/{id}`, `GET /evidence/{id}/file`
+- `POST /task-sessions/{id}/steps/{step_id}/photo-exception`
+- `/task-sessions/{id}/evidence/{evidence_id}/ocr`, `regions`, `describe`, `blur`
 
 ## Migrations
 

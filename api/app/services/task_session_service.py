@@ -16,6 +16,7 @@ from api.app.schemas.task_session import (
     StepStatusRead,
     TaskSessionDetail,
 )
+from api.app.services import photo_requirements, photo_rules
 from api.app.services.audit_chain import GENESIS_HASH, compute_hash, verify_chain
 from api.app.services.step_rules import (
     DONE_STATES,
@@ -189,6 +190,9 @@ def get_session_detail(session_id: int, session: Session) -> TaskSessionDetail:
                 locked=bool(waiting_for),
                 locked_by=waiting_for,
                 field_ids=pack_steps[step.id].get("field_ids", []),
+                photos=photo_requirements.step_progress(
+                    session, session_id, pack_steps[step.id]
+                ),
                 reason=row.reason,
                 updated_at=row.updated_at,
                 instruction=pack_steps[step.id].get("instruction", ""),
@@ -248,6 +252,21 @@ def move_step(
                 f"Step {step_id} still needs: {', '.join(missing)}.",
                 {"missing_field_ids": missing},
             )
+        step_definition = next(
+            item
+            for item in json.loads(task_pack.definition_json)["steps"]
+            if item["id"] == step_id
+        )
+        photo_gaps = photo_rules.gaps(
+            photo_requirements.step_progress(session, session_id, step_definition)
+        )
+        if photo_gaps:
+            raise MoveError(
+                409,
+                "evidence_incomplete",
+                f"Step {step_id} still needs a photo: {', '.join(photo_gaps)}.",
+                {"missing_photos": photo_gaps},
+            )
     old_state = states[step_id]
     row = rows[step_id]
     row.state = new_state.value
@@ -267,6 +286,7 @@ def move_step(
         "step_moved",
         f"{step_id}: {old_state.value} -> {new_state.value}",
         actor=f"worker:{task_session.worker_id}",
+        step_id=step_id,
     )
     session.commit()
 

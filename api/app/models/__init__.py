@@ -4,6 +4,7 @@ from .evidence import Evidence as Evidence
 from .message import Message as Message
 from .observation import Observation as Observation
 from .observation import ObservationEvidence as ObservationEvidence
+from .region import Region as Region
 from .step_status import StepStatus as StepStatus
 from .task_pack import TaskPack as TaskPack
 from .task_session import TaskSession as TaskSession
