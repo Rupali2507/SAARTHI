@@ -8,7 +8,13 @@ from sqlmodel import Session, select
 from api.app.models import Message, Observation, TaskSession
 from api.app.schemas.message import ChatReply, MessageRead, MessageSend
 from api.app.schemas.task_session import FieldSet
-from api.app.services import evidence_service, llm, replies, transcribe_service
+from api.app.services import (
+    evidence_service,
+    llm,
+    replies,
+    review_service,
+    transcribe_service,
+)
 from api.app.services.intents import detect_intent
 from api.app.services.numbers import extract_numbers, extract_unit, format_number
 from api.app.services.replies import say
@@ -454,3 +460,49 @@ def list_messages(session_id: int, db: Session) -> list[MessageRead]:
         .order_by(Message.id)
     )
     return [MessageRead(**row.model_dump()) for row in db.exec(query).all()]
+
+
+GAPS_SHOWN = 3  # more than this in one message is too much to read
+
+
+def ask_gaps(session_id: int, lang: str, db: Session) -> MessageRead:
+    """Put what is still open into the chat: values to check first, then what is missing.
+
+    Asking twice in a row adds nothing: the same message is returned.
+    """
+    task_session = db.get(TaskSession, session_id)
+    if not task_session:
+        raise ValueError("Task session not found")
+    if task_session.status == "submitted":
+        raise MoveError(
+            409, "session_closed", "This session has already been submitted"
+        )
+    gaps = review_service.gaps(session_id, lang, db)  # also sets the reply language
+    gaps.sort(key=lambda gap: not gap["candidate_ids"])
+    if not gaps:
+        text = say("no_gaps")
+    else:
+        checking = sum(1 for gap in gaps if gap["candidate_ids"])
+        lines = [gap["question"] for gap in gaps[:GAPS_SHOWN]]
+        if len(gaps) > GAPS_SHOWN:
+            lines.append(say("gaps_more", more=len(gaps) - GAPS_SHOWN))
+        header = say("gaps_header", checking=checking, missing=len(gaps) - checking)
+        text = "\n".join([header, *lines])
+
+    query = (
+        select(Message)
+        .where(Message.task_session_id == session_id, Message.sender == "copilot")
+        .order_by(Message.id.desc())
+    )
+    last = db.exec(query).first()
+    if last and last.text == text:
+        return MessageRead(**last.model_dump())
+    return _save(
+        db,
+        session_id,
+        actor="copilot",
+        step_id=gaps[0]["step_id"] if gaps else None,
+        sender="copilot",
+        text=text,
+        lang=replies.current_language(),
+    )

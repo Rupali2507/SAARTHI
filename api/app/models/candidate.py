@@ -16,4 +16,5 @@ class CandidateValue(SQLModel, table=True):
     locator: str  # JSON: characters, and a time span or a box when known
     extractor: str  # rule, manual, region or llm
     confidence: float | None = None
+    status: str = "pending"  # pending, accepted, edited or rejected
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))

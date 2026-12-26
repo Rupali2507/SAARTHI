@@ -35,6 +35,11 @@ TEXT: dict[str, dict[str, str]] = {
         "type_dont_know": "If you cannot tell, please type 'I don't know'.",
         "cannot_voice": "I cannot fill this by voice. Please type it.",
         "read_back": "I heard {label}: {value}{unit}. Is that right? Say yes or no.",
+        "gap": "I still need {label}. Can you say it, type it or photograph it?",
+        "gap_review": "I found a value for {label}. Please check it.",
+        "gaps_header": "Here is what is left: {checking} to check, {missing} still missing.",
+        "gaps_more": "And {more} more.",
+        "no_gaps": "Every required value has an entry. Please review and submit.",
     },
     "hi": {
         "refusal": "मैं सुरक्षा, तकनीकी या नियमों से जुड़ा कोई निष्कर्ष नहीं दे सकता। कृपया किसी योग्य समीक्षक से पूछें।",
@@ -59,6 +64,11 @@ TEXT: dict[str, dict[str, str]] = {
         "type_dont_know": "अगर आप बता नहीं सकते, तो कृपया 'पता नहीं' टाइप करें।",
         "cannot_voice": "मैं इसे आवाज़ से नहीं भर सकता। कृपया टाइप करें।",
         "read_back": "मैंने सुना {label}: {value}{unit}। क्या यह सही है? हाँ या नहीं बोलें।",
+        "gap": "मुझे अभी {label} चाहिए। क्या आप बोलकर, टाइप करके या फ़ोटो लेकर बता सकते हैं?",
+        "gap_review": "मुझे {label} का एक मान मिला है। कृपया जाँच लें।",
+        "gaps_header": "अब यह बाकी है: जाँचने के लिए {checking}, अभी तक नहीं मिले {missing}।",
+        "gaps_more": "और {more} बाकी हैं।",
+        "no_gaps": "सभी ज़रूरी मानों की प्रविष्टि हो गई है। कृपया जाँचकर जमा करें।",
     },
 }
 

@@ -14,8 +14,8 @@ from api.app.models import (
 from api.app.services import (
     evidence_service,
     extractors,
-    llm_extractor,
     region_service,
+    text_extraction,
 )
 from api.app.services.step_rules import MoveError
 from api.app.services.task_session_service import add_audit_log
@@ -113,27 +113,15 @@ def _store(db, field, evidence, value, quote, line, extractor) -> None:
 
 
 def _from_text(session_id: int, db: Session, definition: dict, fields: dict) -> None:
-    """Rules on every line first; then the model, for what they did not find."""
+    """Rules and the model on every readable line."""
     lines = [(e, line) for e in _usable(session_id, db) for line in _lines(e)]
-    by_rule = set()
-    for index, (evidence, line) in enumerate(lines):
-        source = line[0]
-        for field in fields.values():
-            value = extractors.find(field, definition, source)
-            if value and extractors.supported(field, value, source, source):
-                _store(db, field, evidence, value, source, line, "rule")
-                by_rule.add((index, field["id"]))
-
     texts = [line[0] for _, line in lines]
-    for item in llm_extractor.propose(texts, list(fields.values()), session_id, db):
-        evidence, line = lines[item["source"]]
-        field = fields.get(item["field_id"])
-        if not field or (item["source"], field["id"]) in by_rule:
-            continue
-        value, quote = item["value"].strip(), item["quote"]
-        # The guard: an unsupported proposal is dropped, never repaired.
-        if extractors.supported(field, value, quote, line[0]):
-            _store(db, field, evidence, value, quote, line, "llm")
+    found, _ = text_extraction.find_values(texts, definition, session_id, db)
+    for item in found:
+        evidence, line = lines[item["index"]]
+        field = fields[item["field_id"]]
+        value, quote = item["value"], item["quote"]
+        _store(db, field, evidence, value, quote, line, item["extractor"])
 
 
 def _from_regions(session_id: int, db: Session, definition: dict, fields: dict) -> None:
@@ -185,8 +173,10 @@ def _typed(session_id: int, db: Session, fields: dict) -> None:
         )
     )
     for seen, evidence in db.exec(query).all():
+        if (seen.source_ref or "").startswith("candidate "):
+            continue  # it came from a candidate, so it is not a new finding
         if seen.value and seen.field_id in fields and seen.value in evidence.content:
-            save_candidate(
+            row = save_candidate(
                 db,
                 fields[seen.field_id],
                 evidence,
@@ -196,6 +186,7 @@ def _typed(session_id: int, db: Session, fields: dict) -> None:
                 "manual",
                 confidence=1.0,
             )
+            row.status = "accepted"  # the worker typed it
 
 
 def extract(session_id: int, db: Session) -> list[dict]:

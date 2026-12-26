@@ -1,0 +1,43 @@
+{
+  "pack": "sample_service_visit.json",
+  "runs": [
+    {
+      "id": "example_1",
+      "sources": [
+        "Equipment ID: PX-4081",
+        "voltage 230 V",
+        "the cover has some rust"
+      ],
+      "truth": {
+        "equipment_id": "PX-4081",
+        "voltage": "230",
+        "condition": "some rust"
+      }
+    },
+    {
+      "id": "example_2",
+      "sources": [
+        "pump number PX-7 hai",
+        "bijli do sau das volt aa rahi hai"
+      ],
+      "truth": {
+        "equipment_id": "PX-7",
+        "voltage": "210"
+      }
+    },
+    {
+      "id": "session-12",
+      "notes": "intro, no values: must propose nothing",
+      "sources": [
+        "Hello, it's Rupali and today I am here to investigate this electric tower site and I have my checklist where I had to investigate the actual reason of the power cut in the city. So, please guide me and tell me what are the crucial steps that I should do in order to find the actual cause of the problem."
+      ],
+    "truth": {},
+    "expect_nothing": true,
+      "_fields": {
+        "equipment_id": "text",
+        "voltage": "V",
+        "condition": "text"
+      }
+    }
+  ]
+}
