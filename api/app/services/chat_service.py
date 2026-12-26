@@ -225,7 +225,7 @@ def _act(session_id: int, step, detected: dict, text: str, db: Session):
         return say("go_back"), []
     if intent == "other" or step is None:
         return _prompt(session_id, db), []
-    if intent in ("repeat", "what_is_needed"):
+    if intent in ("repeat", "what_is_needed", "go_next"):
         return _prompt(session_id, db), []
 
     if intent == "skip":

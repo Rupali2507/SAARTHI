@@ -80,6 +80,7 @@ def save_document(
     data: bytes,
     filename: str | None,
     db: Session,
+    supplied: str | None = None,  # pack asset id; only the server sets this
 ) -> EvidenceRead:
     task_session = evidence_service._open_session(session_id, db)
     definition = evidence_service._definition(task_session, db)
@@ -161,8 +162,9 @@ def save_document(
         task_session,
         step_id=step_id,
         type="document",
-        capture_method="file",
-        source_ref=name,
+        capture_method="pack" if supplied else "file",
+        source_ref=f"pack:{supplied}" if supplied else name,
+        actor="system" if supplied else None,
         file_path=str(path),
         mime=mime,
         size_bytes=len(kept),

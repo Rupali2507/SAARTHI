@@ -26,6 +26,16 @@ export type TaskSessionSummary = {
   completed_at: string | null;
 };
 
+export type PhotoProgress = {
+  subject: string;
+  hint: string | null;
+  hint_hi: string | null;
+  need: number;
+  have: number;
+  waived: boolean;
+  met: boolean;
+};
+
 export type StepStatus = {
   step_id: string;
   instruction: string;
@@ -37,6 +47,7 @@ export type StepStatus = {
   locked_by: string[];
   reason: string | null;
   updated_at: string;
+  photos?: PhotoProgress[];
 };
 
 export type TaskSessionDetail = TaskSessionSummary & {

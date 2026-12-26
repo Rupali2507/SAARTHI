@@ -14,6 +14,7 @@ import {
 import { ChatPanel } from "@/components/ChatPanel";
 import { useText } from "@/lib/text";
 import { useSettings } from "@/lib/settings";
+import { PhotoCapture } from "@/components/PhotoCapture";
 /** The guided checklist: one step per screen. All rules are decided by the server. */
 export function TaskRunner({
   data,
@@ -277,6 +278,13 @@ export function TaskRunner({
               ))}
           </div>
         )}
+        <PhotoCapture
+          key={step.step_id}
+          sessionId={data.id}
+          step={step}
+          closed={closed}
+          onChanged={afterChange}
+        />
       </section>
 
       {/* Back and next */}

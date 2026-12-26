@@ -78,6 +78,7 @@ class FieldSet(SQLModel):
 
 
 class FieldRead(SQLModel):
+    label_hi: str | None = None
     field_id: str
     label: str
     type: str

@@ -5,7 +5,7 @@ from sqlmodel import Session, SQLModel, create_engine
 
 from api.app.core.database import get_session
 from api.app.main import app
-from api.app.services import llm
+from api.app.services import audio_service, llm, pack_assets
 
 
 @pytest.fixture(autouse=True)
@@ -14,6 +14,13 @@ def no_real_llm(monkeypatch):
     monkeypatch.delenv("LLM_API_KEY", raising=False)
     monkeypatch.delenv("LLM_MODEL", raising=False)
     llm._rephrased.clear()
+
+
+@pytest.fixture(autouse=True)
+def isolated_files(tmp_path, monkeypatch):
+    """Tests never write into the real uploads folder or read the real pack assets."""
+    monkeypatch.setattr(audio_service, "UPLOAD_DIR", tmp_path / "uploads")
+    monkeypatch.setattr(pack_assets, "PACKS_DIR", tmp_path / "packs")
 
 
 @pytest.fixture

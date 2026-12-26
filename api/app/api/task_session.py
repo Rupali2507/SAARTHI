@@ -10,6 +10,7 @@ from api.app.schemas.task_session import (
     TaskSessionDetail,
     TaskSessionRead,
 )
+from api.app.services import pack_assets
 from api.app.services.evidence_service import get_fields, set_field
 from api.app.services.metrics_service import summarise
 from api.app.services.step_rules import MoveError
@@ -43,6 +44,7 @@ def start_task_session(
         task_session = create_task_session(
             data.worker_id, data.pack_id, data.version, session
         )
+        pack_assets.load(task_session.id, session)
         return get_session_detail(task_session.id, session)
     except ValueError as error:
         raise HTTPException(status_code=404, detail=str(error))

@@ -22,6 +22,11 @@ MESSAGES = {
 }
 
 
+def check(name: str, value: float, threshold: float, failed: bool) -> dict:
+    """One check as it is stored: the number, the limit and the result."""
+    return {"name": name, "value": value, "threshold": threshold, "passed": not failed}
+
+
 def measure_photo(image: np.ndarray) -> dict:
     """`image` is a colour image as OpenCV reads it."""
     grey = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
@@ -44,7 +49,17 @@ def measure_photo(image: np.ndarray) -> dict:
         "too_bright": measured["brightness"] > MAX_BRIGHTNESS,
         "glare": measured["glare"] > MAX_GLARE,
     }
-    return measured | {"reasons": [name for name, bad in failed.items() if bad]}
+    limits = {
+        "too_small": (min(height, width), MIN_SIDE),
+        "too_blurry": (measured["sharpness"], MIN_SHARPNESS),
+        "too_dark": (measured["brightness"], MIN_BRIGHTNESS),
+        "too_bright": (measured["brightness"], MAX_BRIGHTNESS),
+        "glare": (measured["glare"], MAX_GLARE),
+    }
+    return measured | {
+        "checks": [check(name, *limits[name], failed[name]) for name in failed],
+        "reasons": [name for name, bad in failed.items() if bad],
+    }
 
 
 def picture_hash(image: np.ndarray) -> str:
@@ -55,8 +70,13 @@ def picture_hash(image: np.ndarray) -> str:
     return f"{int(''.join('1' if bit else '0' for bit in bits), 2):016x}"
 
 
+def distance(first: str, second: str) -> int:
+    """How many of the 64 bits differ between two fingerprints."""
+    return (int(first, 16) ^ int(second, 16)).bit_count()
+
+
 def looks_like(first: str, second: str) -> bool:
-    return (int(first, 16) ^ int(second, 16)).bit_count() <= MAX_HASH_DISTANCE
+    return distance(first, second) <= MAX_HASH_DISTANCE
 
 
 # Paper is mostly white, so the photo rules for brightness and glare do not fit it.
@@ -93,4 +113,13 @@ def measure_document_page(image: np.ndarray, has_text: bool = False) -> dict:
         "too_dark": measured["brightness"] < MIN_BRIGHTNESS,
         "blank_page": blank,
     }
-    return measured | {"reasons": [name for name, bad in failed.items() if bad]}
+    limits = {
+        "too_small": (min(height, width), MIN_SIDE),
+        "too_blurry": (measured["sharpness"], MIN_DOCUMENT_SHARPNESS),
+        "too_dark": (measured["brightness"], MIN_BRIGHTNESS),
+        "blank_page": (measured["spread"], MIN_PAGE_SPREAD),
+    }
+    return measured | {
+        "checks": [check(name, *limits[name], failed[name]) for name in failed],
+        "reasons": [name for name, bad in failed.items() if bad],
+    }

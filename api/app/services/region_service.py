@@ -44,6 +44,7 @@ def add_region(
 ) -> RegionRead:
     task_session = evidence_service._open_session(session_id, db)
     evidence = _picture(session_id, evidence_id, db)
+    evidence_service.check_not_replaced(evidence)
     quality = json.loads(evidence.quality or "{}")
 
     pages = quality.get("page_count", 1)

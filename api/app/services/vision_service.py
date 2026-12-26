@@ -80,6 +80,7 @@ def describe(session_id: int, evidence_id: int, db: Session) -> EvidenceRead:
         raise ValueError("Evidence not found")
     if evidence.type != "photo":
         raise MoveError(422, "invalid_value", "Only photos can be described")
+    evidence_service.check_not_replaced(evidence)
     if not json.loads(evidence.quality or "{}").get("passed"):
         raise MoveError(
             409, "unreadable_evidence", "This photo failed the quality check"

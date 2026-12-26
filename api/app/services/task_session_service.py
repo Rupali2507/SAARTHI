@@ -286,6 +286,7 @@ def move_step(
         "step_moved",
         f"{step_id}: {old_state.value} -> {new_state.value}",
         actor=f"worker:{task_session.worker_id}",
+        step_id=step_id,
     )
     session.commit()
 

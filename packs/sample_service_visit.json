@@ -12,6 +12,7 @@
       "required_evidence_types": [
         "photo"
       ],
+      "photo_requirements": [{"subject": "equipment", "count": 1, "hint": "Show the whole equipment", "hint_hi": "पूरा उपकरण दिखाएँ"}],
       "instruction_hi": "उपकरण की अच्छी तरह जाँच करें"
     },
     {
@@ -24,6 +25,7 @@
         "photo",
         "number"
       ],
+      "photo_requirements": [{"subject": "voltage meter", "count": 1, "hint": "Keep the reading clearly visible", "hint_hi": "रीडिंग साफ़ दिखाएँ"}],
       "after": [
         "step_1"
       ],
@@ -35,6 +37,7 @@
         "condition"
       ],
       "instruction": "Record the equipment condition",
+      "photo_requirements": [{"subject": "equipment condition", "count": 1, "hint": "Show the part you are reporting on", "hint_hi": "जिस हिस्से की बात है, उसे दिखाएँ"}],
       "required_evidence_types": [
         "text",
         "photo"
@@ -48,6 +51,7 @@
       "id": "step_4",
       "instruction": "Add any extra notes",
       "mandatory": false,
+      
       "required_evidence_types": [
         "text"
       ],

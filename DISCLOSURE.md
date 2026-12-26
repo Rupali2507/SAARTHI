@@ -10,7 +10,7 @@ Last updated: Phase 4
 | Whisper large-v3 | Groq (hosted), when `STT_PROVIDER=groq` | Speech to text | Voice recording and task terms from the pack | See model card |
 | Whisper small (faster-whisper) | Our own machine | Offline and fallback speech to text | Nothing leaves the machine | MIT |
 | qwen/qwen3.8-27b | Groq (hosted), when `VISION_PROVIDER=groq` | Short factual description of a photo | Resized photo, with location metadata removed | See model card |
-| Tesseract | Our own machine | Read printed text in photos and documents | Nothing leaves the machine | Apache 2.0 |
+| Tesseract (`eng` and `hin` data) | Our own machine | Read printed English and Hindi text in photos and documents | Nothing leaves the machine | Apache 2.0 |s
 
 All hosted models are used on the Groq free tier. Model names can be changed through environment settings.
 

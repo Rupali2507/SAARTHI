@@ -57,6 +57,16 @@ def _photos(session_id: int, db: Session) -> list[Evidence]:
     return list(db.exec(query).all())
 
 
+def _worker_photos(photos: list[Evidence]) -> list[Evidence]:
+    """The worker's own photos that are still current: no pack assets, no replaced."""
+    replaced = {photo.supersedes_id for photo in photos}
+    return [
+        photo
+        for photo in photos
+        if photo.capture_method != "pack" and photo.id not in replaced
+    ]
+
+
 def save_photo(
     session_id: int,
     step_id: str | None,
@@ -65,6 +75,7 @@ def save_photo(
     capture_method: str,
     subject: str | None,
     db: Session,
+    supplied: str | None = None,  # pack asset id; only the server sets this
 ) -> EvidenceRead:
     task_session = evidence_service._open_session(session_id, db)
     definition = evidence_service._definition(task_session, db)
@@ -82,7 +93,9 @@ def save_photo(
             )
     if (content_type or "").lower() not in MIMES:
         raise MoveError(415, "unsupported_media_type", "Send a JPG or PNG photo")
-    if capture_method not in CAPTURE_METHODS:
+    if supplied:
+        capture_method = "pack"
+    elif capture_method not in CAPTURE_METHODS:
         raise MoveError(422, "invalid_value", "capture_method: camera or gallery")
     if len(data) > MAX_BYTES:
         raise MoveError(413, "file_too_large", "The limit is 15 MB")
@@ -105,16 +118,25 @@ def save_photo(
     quality["hash"] = photo_quality.picture_hash(pixels)
 
     # A look-alike is only a warning: two honest photos of one meter look alike.
-    quality["looks_like"] = [
-        photo.id
-        for photo in earlier
-        if photo_quality.looks_like(quality["hash"], json.loads(photo.quality)["hash"])
-    ]
+    mine = [] if supplied else _worker_photos(earlier)
+    distances = {
+        photo.id: photo_quality.distance(
+            quality["hash"], json.loads(photo.quality)["hash"]
+        )
+        for photo in mine
+    }
+    limit = photo_quality.MAX_HASH_DISTANCE
+    quality["looks_like"] = [i for i, apart in distances.items() if apart <= limit]
+    if distances:
+        nearest = min(distances.values())
+        quality["checks"].append(  # a warning only, so it is not in the reasons
+            photo_quality.check("near_duplicate", nearest, limit, nearest <= limit)
+        )
 
     failed_in_a_row = 0
-    if reasons:
+    if reasons and not supplied:
         failed_in_a_row = 1
-        for photo in reversed([p for p in earlier if p.step_id == step_id]):
+        for photo in reversed([p for p in mine if p.step_id == step_id]):
             if json.loads(photo.quality)["passed"]:
                 break
             failed_in_a_row += 1
@@ -145,6 +167,8 @@ def save_photo(
         sha256=digest,
         quality=json.dumps(quality),
         subject=subject,
+        source_ref=f"pack:{supplied}" if supplied else None,
+        actor="system" if supplied else None,
     )
     if reasons:
         add_audit_log(
@@ -197,7 +221,7 @@ def report_unavailable(
 
     attempts = [
         photo
-        for photo in _photos(session_id, db)
+        for photo in _worker_photos(_photos(session_id, db))
         if photo.step_id == step_id and photo.subject in (subject, None)
     ]
     rejected = sum(1 for photo in attempts if not json.loads(photo.quality)["passed"])

@@ -29,6 +29,7 @@ RULES: list[tuple[str, str]] = [
     ("what_is_needed", WHAT_IS_NEEDED),
     ("dont_know", r"\b(i )?(don'?t|do not) know\b|\bpata nahi\b|पता नहीं"),
     ("skip", r"^\s*(please )?skip\b|\bchhod do\b|छोड़ दो"),
+    ("go_next", r"^\s*(next( step)?|aage|agla|आगे|अगला)\W*$"),
     ("go_back", r"\bgo back\b|^\s*(back|previous)\b|\bpichla\b|पीछे|पिछला"),
 ]
 

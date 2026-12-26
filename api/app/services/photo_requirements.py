@@ -19,10 +19,15 @@ def step_progress(db: Session, session_id: int, step: dict) -> list[dict]:
             Evidence.type.in_(["photo", "exception"]),
         )
     ).all()
+    replaced = {row.supersedes_id for row in rows if row.type == "photo"}
     accepted = [
         {"subject": row.subject}
         for row in rows
-        if row.type == "photo" and row.quality and json.loads(row.quality).get("passed")
+        if row.type == "photo"
+        and row.capture_method != "pack"  # supplied, not the worker's observation
+        and row.id not in replaced
+        and row.quality
+        and json.loads(row.quality).get("passed")
     ]
     waived = {row.subject for row in rows if row.type == "exception" and row.subject}
     return photo_rules.progress(requirements, accepted, waived)

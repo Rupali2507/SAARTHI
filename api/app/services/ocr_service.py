@@ -154,6 +154,7 @@ def run_ocr(session_id: int, evidence_id: int, db: Session) -> EvidenceRead:
         raise ValueError("Evidence not found")
     if evidence.type not in ("photo", "document"):
         raise MoveError(422, "invalid_value", "Only photos and documents have text")
+    evidence_service.check_not_replaced(evidence)
 
     if evidence.ocr is None:  # written once, never replaced
         started = time.perf_counter()
