@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { FieldsForm } from "@/components/FieldsForm";
-import { StatusBadge } from "@/components/StatusBadge";
+import { StatusBadge} from "@/components/StatusBadge";
 import { Timeline } from "@/components/Timeline";
+import { EvidenceGallery } from "@/components/EvidenceGallery";
 import {
   api,
   EVIDENCE_LABELS,
@@ -283,6 +284,14 @@ export function TaskRunner({
           sessionId={data.id}
           step={step}
           closed={closed}
+          onChanged={afterChange}
+          refresh={refresh}
+        />
+        <EvidenceGallery
+          sessionId={data.id}
+          stepId={step.step_id}
+          closed={closed}
+          refresh={refresh}
           onChanged={afterChange}
         />
       </section>

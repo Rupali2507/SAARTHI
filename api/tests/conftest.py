@@ -5,7 +5,7 @@ from sqlmodel import Session, SQLModel, create_engine
 
 from api.app.core.database import get_session
 from api.app.main import app
-from api.app.services import audio_service, llm, pack_assets
+from api.app.services import audio_service, llm, pack_assets, task_pack_loader
 
 
 @pytest.fixture(autouse=True)
@@ -69,3 +69,18 @@ def fill_fields(client, session_id):
             f"/task-sessions/{session_id}/fields/{field_id}",
             json={"value": value, "source_type": "manual"},
         )
+
+
+@pytest.fixture(autouse=True)
+def no_required_photos(monkeypatch):
+    """Workflow tests walk the sample pack without taking photos."""
+    load = task_pack_loader.load_task_pack
+
+    def without_photos(path):
+        pack = load(path)
+        if pack.pack_id == "SERVICE_VISIT_001":
+            for step in pack.steps:
+                step.photo_requirements = []
+        return pack
+
+    monkeypatch.setattr(task_pack_loader, "load_task_pack", without_photos)

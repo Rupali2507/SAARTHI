@@ -18,11 +18,13 @@ export function PhotoCapture({
   sessionId,
   step,
   closed,
+  refresh,
   onChanged,
 }: {
   sessionId: number;
   step: StepStatus;
   closed: boolean;
+  refresh: number;
   onChanged: () => void;
 }) {
   const { language, role } = useSettings();
@@ -33,7 +35,7 @@ export function PhotoCapture({
   const [asking, setAsking] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const list = useLoad<Photo[]>(
-    `/task-sessions/${sessionId}/evidence?step_id=${step.step_id}&type=photo&r=${version}`,
+    `/task-sessions/${sessionId}/evidence?step_id=${step.step_id}&type=photo&r=${refresh}.${version}`,
   );
 
   const needed = step.photos ?? [];
