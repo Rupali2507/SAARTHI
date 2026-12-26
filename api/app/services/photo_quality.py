@@ -57,3 +57,38 @@ def picture_hash(image: np.ndarray) -> str:
 
 def looks_like(first: str, second: str) -> bool:
     return (int(first, 16) ^ int(second, 16)).bit_count() <= MAX_HASH_DISTANCE
+
+
+# Paper is mostly white, so the photo rules for brightness and glare do not fit it.
+MIN_DOCUMENT_SHARPNESS = 40.0
+MIN_PAGE_SPREAD = 2.0  # standard deviation of grey levels; a blank page is flat
+
+DOCUMENT_MESSAGES = {
+    "too_small": "This page is too small to read. Scan or photograph it at full size.",
+    "too_blurry": "This page is too blurry to read. Hold still and take it again.",
+    "too_dark": "This page is too dark. Add light and take it again.",
+    "blank_page": "This page looks blank. Check that the right side was scanned.",
+}
+
+
+def measure_document_page(image: np.ndarray, has_text: bool = False) -> dict:
+    """Check one page. `has_text` means a PDF text layer exists, so the page is sharp by design."""
+    grey = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
+    height, width = grey.shape
+    scale = min(1.0, 1000 / max(height, width))
+    small = cv2.resize(grey, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+    measured = {
+        "width": width,
+        "height": height,
+        "sharpness": round(float(cv2.Laplacian(small, cv2.CV_64F).var()), 1),
+        "brightness": round(float(grey.mean()), 1),
+        "spread": round(float(grey.std()), 1),
+    }
+    blank = measured["spread"] < MIN_PAGE_SPREAD and not has_text
+    failed = {
+        "too_small": min(height, width) < MIN_SIDE,
+        "too_blurry": not has_text and not blank and measured["sharpness"] < MIN_DOCUMENT_SHARPNESS,
+        "too_dark": measured["brightness"] < MIN_BRIGHTNESS,
+        "blank_page": blank,
+    }
+    return measured | {"reasons": [name for name, bad in failed.items() if bad]}

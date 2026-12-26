@@ -17,6 +17,7 @@ from api.app.schemas.evidence import (
 from api.app.schemas.task_session import FieldRead
 from api.app.services import (
     audio_service,
+    document_service,
     evidence_service,
     photo_service,
     transcribe_service,
@@ -99,21 +100,38 @@ def upload_file(
     session_id: int,
     file: UploadFile = File(...),
     step_id: str | None = Form(None),
-    capture_method: str = Form("camera"),  # photos only
+    capture_method: str | None = Form(None),  # photos only: camera or gallery
+    kind: str | None = Form(None),  # "document" for a JPG or PNG that is a page, not a photo
     subject: str | None = Form(None),
     session: Session = Depends(get_session),
 ):
-    """One endpoint for recordings and photos; the content type decides."""
+    """One endpoint for recordings, photos and documents; the content type decides."""
+    if kind not in (None, "photo", "document"):
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "invalid_value", "message": "kind: photo or document", "details": {}},
+        )
     # Read one byte past the limit, so a huge file is never fully loaded.
     data = file.file.read(audio_service.MAX_BYTES + 1)
-    if (file.content_type or "").startswith("image/"):
+    content_type = (file.content_type or "").lower()
+    if kind == "document" or content_type == "application/pdf":
+        return _run(
+            document_service.save_document,
+            session_id,
+            step_id,
+            content_type,
+            data,
+            file.filename,
+            session,
+        )
+    if content_type.startswith("image/"):
         return _run(
             photo_service.save_photo,
             session_id,
             step_id,
             file.content_type,
             data,
-            capture_method,
+            capture_method or "camera",
             subject,
             session,
         )
@@ -124,13 +142,14 @@ def upload_file(
         file.content_type,
         data,
         session,
-    )
+    )    
 
 
 @router.get("/evidence/{evidence_id}/file")
 def read_evidence_file(
     evidence_id: int,
     display: bool = False,  # the smaller copy of a photo
+    page: int | None = None,
     session: Session = Depends(get_session),
 ):
     evidence = session.get(Evidence, evidence_id)
@@ -139,7 +158,14 @@ def read_evidence_file(
     path = Path(evidence.file_path)
     if display and evidence.type == "photo":
         path = photo_service.display_path(path)
-    return FileResponse(path, media_type=evidence.mime)
+    if page is not None:
+        if evidence.type != "document":
+            raise HTTPException(status_code=404, detail="Only documents have pages")
+        path = document_service.page_path(path, page)
+        if not path.exists():
+            raise HTTPException(status_code=404, detail="This document has no such page")
+        return FileResponse(path, media_type="image/jpeg")
+    return FileResponse(path, media_type=evidence.mime)    
 
 
 @router.post("/task-sessions/{session_id}/transcribe", response_model=EvidenceRead)
