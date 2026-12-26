@@ -26,3 +26,4 @@ class Evidence(SQLModel, table=True):
     quality: str | None = Field(default=None, sa_type=Text)  # JSON text, photos
     subject: str | None = None  # which photo requirement of the step this answers
     ocr: str | None = Field(default=None, sa_type=Text)  # JSON text: lines and boxes
+    description: str | None = Field(default=None, sa_type=Text)  # JSON text

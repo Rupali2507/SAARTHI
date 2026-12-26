@@ -47,8 +47,9 @@ class EvidenceRead(SQLModel):
     quality: dict | None = None
     subject: str | None = None
     ocr: dict | None = None
+    description: dict | None = None
 
-    @field_validator("transcript", "quality", "ocr", mode="before")
+    @field_validator("transcript", "quality", "ocr", "description", mode="before")
     @classmethod
     def read_json(cls, value):
         """The database keeps these as JSON text."""
