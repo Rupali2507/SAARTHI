@@ -11,9 +11,9 @@ import uuid
 from pathlib import Path
 
 from PIL import Image
-from sqlmodel import Session, select
+from sqlmodel import Session, delete, select
 
-from api.app.models import Evidence, Region
+from api.app.models import CandidateValue, Evidence, Region
 from api.app.schemas.evidence import EvidenceRead
 from api.app.schemas.region import Box
 from api.app.services import audio_service, evidence_service, photo_service
@@ -88,6 +88,7 @@ def blur(
 
     # Text and description were read from the unblurred picture, so they go too.
     old.file_path = None
+    db.exec(delete(CandidateValue).where(CandidateValue.evidence_id == old.id))
     old.ocr = None
     old.description = None
     db.add(old)

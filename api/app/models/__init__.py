@@ -1,5 +1,6 @@
 from .audit_log import AuditLog as AuditLog
 from .call_metric import CallMetric as CallMetric
+from .candidate import CandidateValue as CandidateValue
 from .evidence import Evidence as Evidence
 from .message import Message as Message
 from .observation import Observation as Observation

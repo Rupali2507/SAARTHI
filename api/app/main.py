@@ -6,6 +6,7 @@ from sqlmodel import Session
 
 from api.app.api.chat import router as chat_router
 from api.app.api.evidence import router as evidence_router
+from api.app.api.extraction import router as extraction_router
 from api.app.api.media import router as media_router
 from api.app.api.roles import block_reviewer_writes
 from api.app.api.task_pack import router as task_pack_router
@@ -47,6 +48,7 @@ app.include_router(task_session_router, dependencies=reviewer_guard)
 app.include_router(evidence_router, dependencies=reviewer_guard)
 app.include_router(chat_router, dependencies=reviewer_guard)
 app.include_router(media_router, dependencies=reviewer_guard)
+app.include_router(extraction_router, dependencies=reviewer_guard)
 
 
 @app.get("/")

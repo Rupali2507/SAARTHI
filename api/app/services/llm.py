@@ -1,7 +1,8 @@
 """Optional LLM help: rephrasing instructions and reading unclear messages.
 
 Off unless LLM_API_KEY is set, and any failure falls back to the plain rules.
-The model never writes a value and never decides pass or fail.
+The model never writes a field and never decides pass or fail. In llm_extractor.py it
+proposes values, and each must be quoted word for word from the evidence.
 """
 
 import json
@@ -83,7 +84,13 @@ def _post(payload: dict) -> httpx.Response:
 
 
 def _ask(
-    system: str, user: str, session_id: int, db: Session, json_mode: bool = False
+    system: str,
+    user: str,
+    session_id: int,
+    db: Session,
+    json_mode: bool = False,
+    schema: dict | None = None,
+    max_tokens: int = 600,
 ) -> str | None:
     """One model call, timed and logged. Returns None when it fails."""
     model = _model()
@@ -94,10 +101,15 @@ def _ask(
             {"role": "user", "content": user},
         ],
         "temperature": 0,
-        "max_completion_tokens": 600,
+        "max_completion_tokens": max_tokens,
     }
     if json_mode:
         payload["response_format"] = {"type": "json_object"}
+    if schema:  # the answer must have exactly this shape
+        payload["response_format"] = {
+            "type": "json_schema",
+            "json_schema": {"name": "answer", "strict": True, "schema": schema},
+        }
     if "gpt-oss" in model:  # keep the hidden reasoning short and cheap
         payload["reasoning_effort"] = "low"
         payload["include_reasoning"] = False

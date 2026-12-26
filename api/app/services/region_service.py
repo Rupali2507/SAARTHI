@@ -20,7 +20,7 @@ def _picture(session_id: int, evidence_id: int, db: Session) -> Evidence:
     return evidence
 
 
-def _text_inside(evidence: Evidence, region: Region) -> str:
+def lines_inside(evidence: Evidence, region: Region) -> list[dict]:
     """OCR lines whose middle falls inside the box."""
     found = []
     for page in json.loads(evidence.ocr or "{}").get("pages", []):
@@ -31,8 +31,12 @@ def _text_inside(evidence: Evidence, region: Region) -> str:
             x, y = left + width / 2, top + height / 2
             inside_x = region.left <= x <= region.left + region.width
             if inside_x and region.top <= y <= region.top + region.height:
-                found.append(line["text"])
-    return " ".join(found)
+                found.append(line)
+    return found
+
+
+def _text_inside(evidence: Evidence, region: Region) -> str:
+    return " ".join(line["text"] for line in lines_inside(evidence, region))
 
 
 def _read(evidence: Evidence, region: Region) -> RegionRead:
