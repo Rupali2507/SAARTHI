@@ -34,7 +34,9 @@ def page_path(original: Path, page: int) -> Path:
 
 
 def _documents(session_id: int, db: Session) -> list[Evidence]:
-    query = select(Evidence).where(Evidence.task_session_id == session_id, Evidence.type == "document")
+    query = select(Evidence).where(
+        Evidence.task_session_id == session_id, Evidence.type == "document"
+    )
     return list(db.exec(query).all())
 
 
@@ -42,8 +44,10 @@ def _read_pdf(data: bytes) -> list[tuple[Image.Image, int]]:
     """Render each page to a picture. Returns (picture, characters in the text layer)."""
     try:
         pdf = pymupdf.open(stream=data, filetype="pdf")
-    except Exception:
-        raise MoveError(415, "unsupported_media_type", "This PDF could not be read") from None
+    except Exception:  # noqa: BLE001
+        raise MoveError(
+            415, "unsupported_media_type", "This PDF could not be read"
+        ) from None
     with pdf:
         if pdf.needs_pass:
             raise MoveError(415, "unsupported_media_type", "This PDF needs a password")
@@ -58,9 +62,13 @@ def _read_pdf(data: bytes) -> list[tuple[Image.Image, int]]:
             )
         pages = []
         for page in pdf:
-            zoom = min(PAGE_DPI / 72, PAGE_SIDE / max(page.rect.width, page.rect.height))
+            zoom = min(
+                PAGE_DPI / 72, PAGE_SIDE / max(page.rect.width, page.rect.height)
+            )
             pixmap = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), alpha=False)
-            picture = Image.frombytes("RGB", (pixmap.width, pixmap.height), pixmap.samples)
+            picture = Image.frombytes(
+                "RGB", (pixmap.width, pixmap.height), pixmap.samples
+            )
             pages.append((picture, len(page.get_text().strip())))
         return pages
 
@@ -79,14 +87,20 @@ def save_document(
         raise ValueError(f"Step '{step_id}' is not part of this session")
     content_type = (content_type or "").lower()
     if content_type not in MIMES:
-        raise MoveError(415, "unsupported_media_type", "Send a PDF, JPG or PNG document")
+        raise MoveError(
+            415, "unsupported_media_type", "Send a PDF, JPG or PNG document"
+        )
     if len(data) > MAX_BYTES:
         raise MoveError(413, "file_too_large", "The limit is 15 MB")
 
     if content_type == "application/pdf":
         if not data.startswith(b"%PDF"):
             raise MoveError(415, "unsupported_media_type", "This PDF could not be read")
-        kept, mime, extension = data, "application/pdf", "pdf"  # the original, untouched
+        kept, mime, extension = (
+            data,
+            "application/pdf",
+            "pdf",
+        )  # the original, untouched
         rendered = _read_pdf(data)
     else:
         picture, kept = photo_service._clean(data)  # upright, location data removed
@@ -115,7 +129,9 @@ def save_document(
                 "text_characters": characters,
                 "passed": not reasons,
                 "reasons": reasons,
-                "message": " ".join(photo_quality.DOCUMENT_MESSAGES[r] for r in reasons),
+                "message": " ".join(
+                    photo_quality.DOCUMENT_MESSAGES[r] for r in reasons
+                ),
             }
         )
     bad_pages = [p["page"] for p in pages if not p["passed"]]
@@ -126,7 +142,9 @@ def save_document(
         "bad_pages": bad_pages,
         "passed": not bad_pages,
         "status": "rejected_quality" if bad_pages else "accepted",
-        "message": " ".join(f"Page {p['page']}: {p['message']}" for p in pages if not p["passed"]),
+        "message": " ".join(
+            f"Page {p['page']}: {p['message']}" for p in pages if not p["passed"]
+        ),
     }
 
     audio_service.UPLOAD_DIR.mkdir(parents=True, exist_ok=True)

@@ -24,4 +24,7 @@ pillow
 pytest
 ruff
 
-PyMuPDF==1.xx.x
+
+# documents and OCR
+pymupdf
+pytesseract

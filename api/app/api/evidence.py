@@ -19,6 +19,7 @@ from api.app.services import (
     audio_service,
     document_service,
     evidence_service,
+    ocr_service,
     photo_service,
     transcribe_service,
 )
@@ -101,7 +102,9 @@ def upload_file(
     file: UploadFile = File(...),
     step_id: str | None = Form(None),
     capture_method: str | None = Form(None),  # photos only: camera or gallery
-    kind: str | None = Form(None),  # "document" for a JPG or PNG that is a page, not a photo
+    kind: str | None = Form(
+        None
+    ),  # "document" for a JPG or PNG that is a page, not a photo
     subject: str | None = Form(None),
     session: Session = Depends(get_session),
 ):
@@ -109,7 +112,11 @@ def upload_file(
     if kind not in (None, "photo", "document"):
         raise HTTPException(
             status_code=422,
-            detail={"code": "invalid_value", "message": "kind: photo or document", "details": {}},
+            detail={
+                "code": "invalid_value",
+                "message": "kind: photo or document",
+                "details": {},
+            },
         )
     # Read one byte past the limit, so a huge file is never fully loaded.
     data = file.file.read(audio_service.MAX_BYTES + 1)
@@ -142,7 +149,7 @@ def upload_file(
         file.content_type,
         data,
         session,
-    )    
+    )
 
 
 @router.get("/evidence/{evidence_id}/file")
@@ -163,9 +170,11 @@ def read_evidence_file(
             raise HTTPException(status_code=404, detail="Only documents have pages")
         path = document_service.page_path(path, page)
         if not path.exists():
-            raise HTTPException(status_code=404, detail="This document has no such page")
+            raise HTTPException(
+                status_code=404, detail="This document has no such page"
+            )
         return FileResponse(path, media_type="image/jpeg")
-    return FileResponse(path, media_type=evidence.mime)    
+    return FileResponse(path, media_type=evidence.mime)
 
 
 @router.post("/task-sessions/{session_id}/transcribe", response_model=EvidenceRead)
@@ -197,3 +206,13 @@ def photo_exception(
         data.subject,
         session,
     )
+
+
+@router.post(
+    "/task-sessions/{session_id}/evidence/{evidence_id}/ocr",
+    response_model=EvidenceRead,
+)
+def read_text(
+    session_id: int, evidence_id: int, session: Session = Depends(get_session)
+):
+    return _run(ocr_service.run_ocr, session_id, evidence_id, session)

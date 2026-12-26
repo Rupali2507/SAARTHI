@@ -19,7 +19,11 @@ def page_picture(blur=0, brightness=255, text=True) -> Image.Image:
     if text:
         draw = ImageDraw.Draw(image)
         for row in range(30):
-            draw.text((60, 40 + row * 35), f"Line {row} of the service report 12345", fill="black")
+            draw.text(
+                (60, 40 + row * 35),
+                f"Line {row} of the service report 12345",
+                fill="black",
+            )
     return image.filter(ImageFilter.GaussianBlur(blur)) if blur else image
 
 
@@ -61,7 +65,9 @@ def test_a_text_pdf_is_accepted_with_page_pictures(client, new_session):
     assert saved["source_ref"] == "report.pdf"
     assert saved["quality"]["status"] == "accepted"
     assert saved["quality"]["page_count"] == 2
-    assert client.get(f"/evidence/{saved['id']}/file").content == pdf  # the original, untouched
+    assert (
+        client.get(f"/evidence/{saved['id']}/file").content == pdf
+    )  # the original, untouched
     for page in (1, 2):
         picture = client.get(f"/evidence/{saved['id']}/file?page={page}")
         assert picture.status_code == 200
@@ -78,17 +84,23 @@ def test_each_page_is_checked_and_the_bad_one_is_named(client, new_session):
     assert quality["pages"][0]["passed"] is True
     assert "too_blurry" in quality["pages"][1]["reasons"]
     assert "Page 2" in quality["message"]
-    assert client.get(f"/evidence/{saved['id']}/file").status_code == 200  # kept, not hidden
+    assert (
+        client.get(f"/evidence/{saved['id']}/file").status_code == 200
+    )  # kept, not hidden
 
 
 def test_a_blank_page_is_flagged(client, new_session):
     pdf = scanned_pdf(page_picture(text=False))
-    quality = upload(client, new_session["id"], pdf, "application/pdf").json()["quality"]
+    quality = upload(client, new_session["id"], pdf, "application/pdf").json()[
+        "quality"
+    ]
     assert quality["pages"][0]["reasons"] == ["blank_page"]
 
 
 def test_a_photographed_page_as_document(client, new_session):
-    response = upload(client, new_session["id"], png(page_picture()), "image/png", kind="document")
+    response = upload(
+        client, new_session["id"], png(page_picture()), "image/png", kind="document"
+    )
     saved = response.json()
     assert saved["type"] == "document"
     assert saved["mime"] == "image/jpeg"
@@ -132,7 +144,9 @@ def test_too_many_pages_are_refused(client, new_session):
 def test_a_password_pdf_is_refused(client, new_session):
     pdf = pymupdf.open()
     pdf.new_page()
-    locked = pdf.tobytes(encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw="secret", owner_pw="secret")
+    locked = pdf.tobytes(
+        encryption=pymupdf.PDF_ENCRYPT_AES_256, user_pw="secret", owner_pw="secret"
+    )
     response = upload(client, new_session["id"], locked, "application/pdf")
     assert response.status_code == 415
     assert "password" in response.json()["detail"]["message"]
@@ -156,5 +170,7 @@ def test_reviewers_cannot_upload_documents(client, new_session):
 
 
 def test_a_wrong_kind_is_refused(client, new_session):
-    response = upload(client, new_session["id"], text_pdf(), "application/pdf", kind="video")
+    response = upload(
+        client, new_session["id"], text_pdf(), "application/pdf", kind="video"
+    )
     assert response.status_code == 422

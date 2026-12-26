@@ -87,7 +87,9 @@ def measure_document_page(image: np.ndarray, has_text: bool = False) -> dict:
     blank = measured["spread"] < MIN_PAGE_SPREAD and not has_text
     failed = {
         "too_small": min(height, width) < MIN_SIDE,
-        "too_blurry": not has_text and not blank and measured["sharpness"] < MIN_DOCUMENT_SHARPNESS,
+        "too_blurry": not has_text
+        and not blank
+        and measured["sharpness"] < MIN_DOCUMENT_SHARPNESS,
         "too_dark": measured["brightness"] < MIN_BRIGHTNESS,
         "blank_page": blank,
     }
