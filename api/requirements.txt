@@ -23,3 +23,5 @@ pillow
 # tests and lint
 pytest
 ruff
+
+PyMuPDF==1.xx.x
