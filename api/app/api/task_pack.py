@@ -23,7 +23,10 @@ def load_and_register_packs(
     actor: Worker = Depends(current_worker), session: Session = Depends(get_session)
 ):
     if actor.role == "worker" and not actor.is_demo:
-        raise HTTPException(status_code=403, detail="Sample task packs are reserved for the demo account")
+        raise HTTPException(
+            status_code=403,
+            detail="Sample task packs are reserved for the demo account",
+        )
     try:
         task_packs = load_all_task_packs()
 
@@ -87,5 +90,7 @@ def start_upload_session(
     )
     saved_pack = register_task_pack(pack, session)
     assign_task_pack(actor.id, saved_pack.id, session)
-    task_session = create_task_session(actor.id, saved_pack.pack_id, saved_pack.version, session)
+    task_session = create_task_session(
+        actor.id, saved_pack.pack_id, saved_pack.version, session
+    )
     return {"id": task_session.id}

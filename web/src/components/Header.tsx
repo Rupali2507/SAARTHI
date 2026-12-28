@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BrandMark } from "@/components/BrandMark";
 import { api, type AuthUser } from "@/lib/api";
 import { updateSettings, useSettings } from "@/lib/settings";
@@ -16,6 +16,12 @@ export function Header() {
     pathname === "/" || pathname === "/home" || pathname === "/login" ? null : "/auth/me",
   );
   const [signingOut, setSigningOut] = useState(false);
+  useEffect(() => {
+    if (pathname === "/" || pathname === "/home" || pathname === "/login") return;
+    const onAuthRequired = () => router.replace("/login");
+    window.addEventListener("saarthi:auth-required", onAuthRequired);
+    return () => window.removeEventListener("saarthi:auth-required", onAuthRequired);
+  }, [pathname, router]);
 
   if (pathname === "/" || pathname === "/home" || pathname === "/login") return null;
 

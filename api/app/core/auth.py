@@ -26,7 +26,12 @@ def normalize_phone(value: str) -> str:
 def hash_password(password: str) -> str:
     salt = secrets.token_bytes(16)
     digest = hashlib.scrypt(
-        password.encode("utf-8"), salt=salt, n=2**15, r=8, p=3, dklen=64,
+        password.encode("utf-8"),
+        salt=salt,
+        n=2**15,
+        r=8,
+        p=3,
+        dklen=64,
         maxmem=64 * 1024 * 1024,
     )
     return f"scrypt$32768$8$3${salt.hex()}${digest.hex()}"
@@ -82,9 +87,7 @@ def revoke_login_session(token: str | None, db: Session) -> None:
         db.commit()
 
 
-def current_worker(
-    request: Request, db: Session = Depends(get_session)
-) -> Worker:
+def current_worker(request: Request, db: Session = Depends(get_session)) -> Worker:
     token = request.cookies.get(SESSION_COOKIE)
     if not token:
         raise HTTPException(status_code=401, detail="Please sign in to continue")
@@ -131,7 +134,9 @@ def authorize_request(
         return worker
 
     if worker.role != "worker":
-        raise HTTPException(status_code=403, detail="This account role is not supported")
+        raise HTTPException(
+            status_code=403, detail="This account role is not supported"
+        )
 
     if path.startswith("/workers") and request.method != "GET":
         raise HTTPException(
@@ -152,7 +157,9 @@ def authorize_request(
     evidence_id = request.path_params.get("evidence_id")
     if evidence_id is not None:
         evidence = db.get(Evidence, int(evidence_id))
-        owner_session = db.get(TaskSession, evidence.task_session_id) if evidence else None
+        owner_session = (
+            db.get(TaskSession, evidence.task_session_id) if evidence else None
+        )
         if not owner_session or owner_session.worker_id != worker.id:
             raise HTTPException(status_code=404, detail="Evidence not found")
 

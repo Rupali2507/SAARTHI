@@ -4,17 +4,15 @@
 import { useSyncExternalStore } from "react";
 
 export type Settings = {
-  role: "worker" | "reviewer";
   language: "auto" | "en" | "hi";
   largeText: boolean;
   readAloud: boolean;
   readAloudExplicit: boolean;
   highContrast: boolean;
-  workerId: number | null;
 };
 
 const KEY = "saarthi.settings";
-const DEFAULTS: Settings = { role: "worker", language: "auto", largeText: false, readAloud: true, readAloudExplicit: false, highContrast: false, workerId: null };
+const DEFAULTS: Settings = { language: "auto", largeText: false, readAloud: true, readAloudExplicit: false, highContrast: false };
 
 let cachedText: string | null = null;
 let cachedValue: Settings = DEFAULTS;
@@ -39,11 +37,18 @@ function getSnapshot(): Settings {
         const saved = JSON.parse(text) as Partial<Settings>;
         cachedValue = {
           ...DEFAULTS,
-          ...saved,
+          language: saved.language ?? DEFAULTS.language,
+          largeText: saved.largeText ?? DEFAULTS.largeText,
+          highContrast: saved.highContrast ?? DEFAULTS.highContrast,
           // Prior versions stored false as the default. Treat that as automatic audio,
-          // while preserving any explicit choice made with the new voice toggle.
+          // while preserving an explicit choice made with the voice toggle.
           readAloud: saved.readAloudExplicit ? Boolean(saved.readAloud) : true,
+          readAloudExplicit: Boolean(saved.readAloudExplicit),
         };
+        if ("role" in saved || "workerId" in saved) {
+          window.localStorage.setItem(KEY, JSON.stringify(cachedValue));
+          cachedText = JSON.stringify(cachedValue);
+        }
       }
     } catch {
       cachedValue = DEFAULTS;

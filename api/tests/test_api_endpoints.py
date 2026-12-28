@@ -67,7 +67,9 @@ def test_task_session_api(client):
     assert response.status_code == 200
     session_id = response.json()["id"]
     assert client.get(f"/task-sessions/{session_id}").status_code == 200
-    assert [row["id"] for row in client.get(f"/task-sessions/worker/{worker['id']}").json()] == [session_id]
+    assert [
+        row["id"] for row in client.get(f"/task-sessions/worker/{worker['id']}").json()
+    ] == [session_id]
 
 
 def test_task_upload_session_starts_empty_account_workflow(client):

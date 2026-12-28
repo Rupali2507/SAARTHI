@@ -1,3 +1,6 @@
+from api.tests.conftest import make_current_reviewer
+
+
 def chat(client, sid):
     return client.get(f"/task-sessions/{sid}/messages").json()
 
@@ -82,5 +85,3 @@ def test_audit_chain_stays_valid_and_reviewers_cannot_ask(client, new_session):
 
 def test_an_unknown_session_is_404(client):
     assert ask(client, 9999).status_code == 404
-from api.tests.conftest import make_current_reviewer
-

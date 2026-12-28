@@ -52,8 +52,12 @@ def register(
         raise HTTPException(status_code=422, detail="Enter a valid phone number")
     if not data.name.strip():
         raise HTTPException(status_code=422, detail="Enter your name")
-    if db.exec(select(Worker).where(Worker.phone == phone)).first():
-        raise HTTPException(status_code=409, detail="An account already uses this phone number")
+    if db.exec(
+        select(Worker).where(Worker.phone == phone, Worker.is_active.is_(True))
+    ).first():
+        raise HTTPException(
+            status_code=409, detail="An account already uses this phone number"
+        )
 
     worker = Worker(
         name=data.name.strip(),
@@ -77,9 +81,17 @@ def login(
     db: Session = Depends(get_session),
 ):
     phone = normalize_phone(data.phone)
-    worker = db.exec(select(Worker).where(Worker.phone == phone)).first()
-    if not worker or not worker.is_active or not verify_password(data.password, worker.password_hash):
-        raise HTTPException(status_code=401, detail="Phone number or password is incorrect")
+    worker = db.exec(
+        select(Worker).where(Worker.phone == phone, Worker.is_active.is_(True))
+    ).first()
+    if (
+        not worker
+        or not worker.is_active
+        or not verify_password(data.password, worker.password_hash)
+    ):
+        raise HTTPException(
+            status_code=401, detail="Phone number or password is incorrect"
+        )
     _set_session_cookie(response, create_login_session(worker, db))
     return _account(worker)
 
@@ -103,5 +115,7 @@ def me(worker: Worker = Depends(current_worker)):
 @router.post("/logout")
 def logout(request: Request, response: Response, db: Session = Depends(get_session)):
     revoke_login_session(request.cookies.get(SESSION_COOKIE), db)
-    response.delete_cookie(SESSION_COOKIE, path="/", httponly=True, secure=COOKIE_SECURE, samesite="lax")
+    response.delete_cookie(
+        SESSION_COOKIE, path="/", httponly=True, secure=COOKIE_SECURE, samesite="lax"
+    )
     return {"message": "Signed out"}

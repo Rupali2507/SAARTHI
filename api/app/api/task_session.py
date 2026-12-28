@@ -16,6 +16,7 @@ from api.app.services import pack_assets, tasklist_import_service
 from api.app.services.evidence_service import get_fields, set_field
 from api.app.services.metrics_service import summarise
 from api.app.services.step_rules import MoveError
+from api.app.services.task_pack_service import assign_task_pack
 from api.app.services.task_session_service import (
     check_audit_chain,
     create_task_session,
@@ -28,7 +29,6 @@ from api.app.services.task_session_service import (
     submit_session,
 )
 from api.app.services.tasklist_import_service import MAX_TASKLIST_BYTES
-from api.app.services.task_pack_service import assign_task_pack
 
 router = APIRouter(prefix="/task-sessions", tags=["Task Sessions"])
 
@@ -43,7 +43,9 @@ def upload_tasklist(
     """Start a worker's uploaded checklist, preserving any previous work."""
     data = file.file.read(MAX_TASKLIST_BYTES + 1)
     task_session = session.get(TaskSession, session_id)
-    old_pack = session.get(TaskPack, task_session.task_pack_id) if task_session else None
+    old_pack = (
+        session.get(TaskPack, task_session.task_pack_id) if task_session else None
+    )
     try:
         result = tasklist_import_service.replace_created_session_tasklist(
             session_id, file.filename, file.content_type, data, session

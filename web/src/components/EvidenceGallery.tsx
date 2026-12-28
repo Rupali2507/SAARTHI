@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { EvidenceViewer, type Item } from "@/components/EvidenceViewer";
 import { API_URL, friendlyError } from "@/lib/api";
-import { useSettings } from "@/lib/settings";
 import { useLoad } from "@/lib/use-load";
 
 /** All audio, photos and documents of a task, plus document upload. */

@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
-from api.app.core.database import get_session
 from api.app.core.auth import current_worker
+from api.app.core.database import get_session
 from api.app.models import Worker
 from api.app.schemas.worker import WorkerRead, WorkerUpdate
 

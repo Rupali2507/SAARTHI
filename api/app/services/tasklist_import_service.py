@@ -235,6 +235,10 @@ def replace_created_session_tasklist(
         ).all()
         for row in old_rows:
             db.delete(row)
+        # The incoming checklist commonly reuses step IDs such as ``step_1``.
+        # Flush deletions before inserting replacement status rows so SQLite
+        # does not hit the per-session (task_session_id, step_id) unique key.
+        db.flush()
         task_session.task_pack_id = saved_pack.id
         db.add(task_session)
     else:

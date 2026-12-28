@@ -1,6 +1,7 @@
 // Talks to the FastAPI backend. Every screen goes through this one file.
 
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
+// Route browser API requests through Next so session cookies stay same-origin.
+export const API_URL = "/api";
 
 export type Worker = {
   id: number;
@@ -119,7 +120,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   if (!response.ok) {
     if (response.status === 401 && !path.startsWith("/auth/")) {
-      window.location.assign("/login");
+      window.dispatchEvent(new Event("saarthi:auth-required"));
     }
     let message = `Request failed (${response.status})`;
     let code: string | undefined;

@@ -58,6 +58,29 @@ SAARTHI/
 
 ## Getting Started
 
+## Authentication and workspaces
+
+Worker accounts are created from the sign-in page with a phone number and password. The account is signed in immediately and its role is always `worker`. Each worker sees only task packs assigned to that account and their own task sessions. A new account starts empty and can use **Start your task** to upload a checklist.
+
+The public demo action signs in to the existing demo worker. The migration marks the existing Isha account as the demo account and assigns the task packs that were already in the database to Isha only. The demo account remains separate from newly registered workers.
+
+Reviewer accounts are provisioned from the server environment with this command. They cannot be created from the public sign-up form.
+
+```bash
+./.venv/bin/alembic upgrade head
+./.venv/bin/python scripts/create_reviewer.py --name "Reviewer Name" --phone "9876500000"
+```
+
+Reviewers sign in with the same phone-and-password form and land in the reviewer workspace. Their API role is loaded from the database. The browser no longer selects or submits a role. Authenticated browser sessions use an HttpOnly, SameSite=Lax cookie and expire after 12 hours. Set `SAARTHI_COOKIE_SECURE=1` when serving over HTTPS.
+
+Older worker rows that had no password do not become password accounts automatically. They are kept in the database with their task history, while only the designated demo account is accessible through the demo action.
+
+An administrator can preserve access for a known active worker profile from before sign-in by setting its password from the server environment with this command.
+
+```bash
+./.venv/bin/python scripts/set_worker_password.py --phone "9876500000"
+```
+
 ### Prerequisites
 
 - Python 3.10 or later
