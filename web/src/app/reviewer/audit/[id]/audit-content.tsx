@@ -32,11 +32,12 @@ export default function AuditContent() {
   );
 
   return (
-    <main className="mx-auto max-w-5xl space-y-4 px-4 py-6">
-      <Link href="/reviewer" className="tap inline-flex items-center text-brand underline">
+    <main className="app-page app-page-wide space-y-5">
+      <Link href="/reviewer" className="app-backlink tap inline-flex items-center text-brand underline">
         ← Reviewer dashboard
       </Link>
 
+      <p className="app-eyebrow">AUDIT CHAIN · READ ONLY</p>
       <h1 className="text-2xl font-bold">Audit log · Task #{id}</h1>
 
       {check.data && (

@@ -8,12 +8,13 @@ export type Settings = {
   language: "auto" | "en" | "hi";
   largeText: boolean;
   readAloud: boolean;
+  readAloudExplicit: boolean;
   highContrast: boolean;
   workerId: number | null;
 };
 
 const KEY = "saarthi.settings";
-const DEFAULTS: Settings = { role: "worker", language: "auto", largeText: false, readAloud: false, highContrast: false, workerId: null };
+const DEFAULTS: Settings = { role: "worker", language: "auto", largeText: false, readAloud: true, readAloudExplicit: false, highContrast: false, workerId: null };
 
 let cachedText: string | null = null;
 let cachedValue: Settings = DEFAULTS;
@@ -32,7 +33,18 @@ function getSnapshot(): Settings {
   if (text !== cachedText) {
     cachedText = text;
     try {
-      cachedValue = text ? { ...DEFAULTS, ...JSON.parse(text) } : DEFAULTS;
+      if (!text) {
+        cachedValue = DEFAULTS;
+      } else {
+        const saved = JSON.parse(text) as Partial<Settings>;
+        cachedValue = {
+          ...DEFAULTS,
+          ...saved,
+          // Prior versions stored false as the default. Treat that as automatic audio,
+          // while preserving any explicit choice made with the new voice toggle.
+          readAloud: saved.readAloudExplicit ? Boolean(saved.readAloud) : true,
+        };
+      }
     } catch {
       cachedValue = DEFAULTS;
     }
@@ -50,7 +62,11 @@ function subscribe(listener: () => void) {
 }
 
 export function updateSettings(change: Partial<Settings>) {
-  const next = { ...getSnapshot(), ...change };
+  const next = {
+    ...getSnapshot(),
+    ...change,
+    ...(Object.hasOwn(change, "readAloud") ? { readAloudExplicit: true } : {}),
+  };
   try {
     window.localStorage.setItem(KEY, JSON.stringify(next));
   } catch {

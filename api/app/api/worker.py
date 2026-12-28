@@ -2,26 +2,20 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
 from api.app.core.database import get_session
+from api.app.core.auth import current_worker
 from api.app.models import Worker
-from api.app.schemas.worker import WorkerCreate, WorkerRead, WorkerUpdate
+from api.app.schemas.worker import WorkerRead, WorkerUpdate
 
 router = APIRouter(prefix="/workers", tags=["Workers"])
 
 
-@router.post("/", response_model=WorkerRead)
-def create_worker(worker_data: WorkerCreate, session: Session = Depends(get_session)):
-    worker = Worker(**worker_data.model_dump())
-    session.add(worker)
-    session.commit()
-    session.refresh(worker)
-
-    return worker
-
-
 @router.get("/", response_model=list[WorkerRead])
-def get_workers(session: Session = Depends(get_session)):
-    workers = session.exec(select(Worker)).all()
-    return workers
+def get_workers(
+    actor: Worker = Depends(current_worker), session: Session = Depends(get_session)
+):
+    if actor.role == "reviewer":
+        return session.exec(select(Worker)).all()
+    return [actor]
 
 
 @router.patch("/{worker_id}", response_model=WorkerRead)

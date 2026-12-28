@@ -15,7 +15,7 @@ export function VoicePanel({
   onReply: (reply: ChatReply) => void;
   onNext: () => void;
 }) {
-  const { language, role } = useSettings();
+  const { language } = useSettings();
   const [recording, setRecording] = useState(false);
   const [busy, setBusy] = useState(false);
   const [level, setLevel] = useState(0);
@@ -44,7 +44,7 @@ export function VoicePanel({
       form.append("file", blob, "note");
       const response = await fetch(`${API_URL}/task-sessions/${sessionId}/evidence/upload`, {
         method: "POST",
-        headers: { "X-Actor-Role": role },
+        credentials: "include",
         body: form,
       });
       if (!response.ok) {

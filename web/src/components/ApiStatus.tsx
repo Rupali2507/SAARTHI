@@ -1,11 +1,16 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useLoad } from "@/lib/use-load";
 
 /** Footer line that confirms which build the demo is talking to. */
 export function ApiStatus() {
-  const health = useLoad<{ status: string }>("/health");
-  const version = useLoad<{ version: string }>("/version");
+  const pathname = usePathname();
+  const isPublicPage = pathname === "/" || pathname === "/home" || pathname === "/login";
+  const health = useLoad<{ status: string }>(isPublicPage ? null : "/health");
+  const version = useLoad<{ version: string }>(isPublicPage ? null : "/version");
+
+  if (isPublicPage) return null;
 
   let text = "Checking server…";
   if (health.error) text = "Server not reachable";

@@ -5,6 +5,7 @@ from sqlmodel import Session, SQLModel, create_engine
 
 from api.app.core.database import get_session
 from api.app.main import app
+from api.app.models import Worker
 from api.app.services import audio_service, llm, pack_assets, task_pack_loader
 
 
@@ -38,6 +39,17 @@ def client():
 
     app.dependency_overrides[get_session] = override_get_session
     with TestClient(app) as test_client:
+        with Session(engine) as session:
+            session.add(
+                Worker(
+                    id=1,
+                    name="Demo Worker",
+                    phone="9876500000",
+                    is_demo=True,
+                )
+            )
+            session.commit()
+        test_client.post("/auth/demo")
         yield test_client
 
     app.dependency_overrides.clear()
@@ -47,15 +59,25 @@ def client():
 @pytest.fixture
 def new_session(client):
     """Start a SERVICE_VISIT_001 session (step_2 needs step_1, step_3 needs step_2)."""
-    worker = client.post(
-        "/workers/", json={"name": "Asha", "phone": "9876500000"}
-    ).json()
+    worker = client.get("/auth/me").json()
     client.post("/task-packs/load")
     response = client.post(
         "/task-sessions/",
         json={"worker_id": worker["id"], "pack_id": "SERVICE_VISIT_001", "version": 2},
     )
     return response.json()
+
+
+def make_current_reviewer(client):
+    """Promote the test account directly, as the provisioning CLI would."""
+    worker_id = client.get("/auth/me").json()["id"]
+    override = app.dependency_overrides[get_session]()
+    db = next(override)
+    worker = db.get(Worker, worker_id)
+    worker.role = "reviewer"
+    db.add(worker)
+    db.commit()
+    override.close()
 
 
 def fill_fields(client, session_id):

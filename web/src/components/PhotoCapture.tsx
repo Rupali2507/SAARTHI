@@ -27,7 +27,7 @@ export function PhotoCapture({
   refresh: number;
   onChanged: () => void;
 }) {
-  const { language, role } = useSettings();
+  const { language } = useSettings();
   const say = (en: string, hi: string) => (language === "hi" ? hi : en);
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -42,7 +42,8 @@ export function PhotoCapture({
   const all = list.data ?? [];
   const replaced = new Set(all.map((p) => p.supersedes_id));
   const photos = all.filter((p) => !replaced.has(p.id));
-  if (needed.length === 0 && photos.length === 0) return null;
+  const asksPhoto = step.required_evidence_types.includes("photo");
+  if (needed.length === 0 && photos.length === 0 && !asksPhoto) return null;
 
   function done() {
     setVersion((n) => n + 1);
@@ -56,11 +57,11 @@ export function PhotoCapture({
       const form = new FormData();
       form.append("file", file);
       form.append("step_id", step.step_id);
-      form.append("subject", subject);
+      if (subject) form.append("subject", subject);
       form.append("capture_method", from);
       const response = await fetch(`${API_URL}/task-sessions/${sessionId}/evidence/upload`, {
         method: "POST",
-        headers: { "X-Actor-Role": role },
+        credentials: "include",
         body: form,
       });
       const body = await response.json().catch(() => null);
@@ -118,6 +119,12 @@ export function PhotoCapture({
             "फ़ोटो सबूत के रूप में सेव होती हैं। लोकेशन हटा दी जाती है। चेहरे और मकान नंबर से बचें।",
           )}
         </p>
+      )}
+            {!closed && needed.length === 0 && (
+        <div className="flex flex-wrap gap-2">
+          {picker(say("📷 Take photo", "📷 फ़ोटो लें"), "", "camera", true)}
+          {picker(say("Gallery", "गैलरी"), "", "gallery")}
+        </div>
       )}
 
       {needed.map((item) => (

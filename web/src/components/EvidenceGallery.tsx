@@ -20,7 +20,6 @@ export function EvidenceGallery({
   refresh: number;
   onChanged: () => void;
 }) {
-  const { role } = useSettings();
   const [version, setVersion] = useState(0);
   const [openId, setOpenId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
@@ -47,7 +46,7 @@ export function EvidenceGallery({
       form.append("kind", "document");
       const response = await fetch(`${API_URL}/task-sessions/${sessionId}/evidence/upload`, {
         method: "POST",
-        headers: { "X-Actor-Role": role },
+        credentials: "include",
         body: form,
       });
       const body = await response.json().catch(() => null);

@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { StatusBadge } from "@/components/StatusBadge";
 import {
   STATUS_FILTERS,
   STATUS_LABELS,
+  type AuthUser,
   type TaskPackSummary,
   type TaskSessionSummary,
   type Worker,
@@ -18,6 +20,8 @@ function formatTime(value: string | null) {
 }
 
 export default function ReviewerDashboard() {
+  const router = useRouter();
+  const account = useLoad<AuthUser>("/auth/me");
   const [filter, setFilter] = useState<string>("all");
   const sessions = useLoad<TaskSessionSummary[]>(
     filter === "all" ? "/task-sessions/" : `/task-sessions/?status=${filter}`,
@@ -30,9 +34,19 @@ export default function ReviewerDashboard() {
   const packTitle = new Map((packs.data ?? []).map((p) => [p.id, p.title]));
   const rows = sessions.data ?? [];
 
+  useEffect(() => {
+    if (account.error) router.replace("/login");
+    if (account.data?.role === "worker") router.replace("/workspace");
+  }, [account.data, account.error, router]);
+
+  if (account.error || !account.data || account.data.role !== "reviewer") {
+    return <main className="app-page app-page-wide"><p className="text-muted">Opening reviewer workspace…</p></main>;
+  }
+
   return (
-    <main className="mx-auto max-w-5xl space-y-4 px-4 py-6">
+    <main className="app-page app-page-wide space-y-5">
       <div>
+        <p className="app-eyebrow">REVIEW WORKSPACE</p>
         <h1 className="text-2xl font-bold">Reviewer dashboard</h1>
         <p className="text-muted">Read-only. Evidence and decisions appear here in a later phase.</p>
       </div>

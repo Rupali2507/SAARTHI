@@ -1,7 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException
-from sqlmodel import Session
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from sqlmodel import Session, select
 
+from api.app.core.auth import current_worker
 from api.app.core.database import get_session
+from api.app.models import TaskPack, TaskSession, Worker, WorkerTaskPack
 from api.app.schemas.task_session import (
     FieldRead,
     FieldSet,
@@ -10,7 +12,7 @@ from api.app.schemas.task_session import (
     TaskSessionDetail,
     TaskSessionRead,
 )
-from api.app.services import pack_assets
+from api.app.services import pack_assets, tasklist_import_service
 from api.app.services.evidence_service import get_fields, set_field
 from api.app.services.metrics_service import summarise
 from api.app.services.step_rules import MoveError
@@ -25,21 +27,88 @@ from api.app.services.task_session_service import (
     move_step,
     submit_session,
 )
+from api.app.services.tasklist_import_service import MAX_TASKLIST_BYTES
+from api.app.services.task_pack_service import assign_task_pack
 
 router = APIRouter(prefix="/task-sessions", tags=["Task Sessions"])
 
 
+@router.post("/{session_id}/tasklist", response_model=TaskSessionDetail)
+def upload_tasklist(
+    session_id: int,
+    file: UploadFile = File(...),
+    actor: Worker = Depends(current_worker),
+    session: Session = Depends(get_session),
+):
+    """Start a worker's uploaded checklist, preserving any previous work."""
+    data = file.file.read(MAX_TASKLIST_BYTES + 1)
+    task_session = session.get(TaskSession, session_id)
+    old_pack = session.get(TaskPack, task_session.task_pack_id) if task_session else None
+    try:
+        result = tasklist_import_service.replace_created_session_tasklist(
+            session_id, file.filename, file.content_type, data, session
+        )
+        imported_session = session.get(TaskSession, result.id)
+        if imported_session:
+            assign_task_pack(actor.id, imported_session.task_pack_id, session)
+        if old_pack and old_pack.pack_id.startswith("draft_"):
+            old_pack.is_active = False
+            session.add(old_pack)
+            session.commit()
+        return result
+    except MoveError as error:
+        raise HTTPException(
+            status_code=error.status_code,
+            detail={
+                "code": error.code,
+                "message": error.message,
+                "details": error.details,
+            },
+        ) from error
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
 @router.get("/", response_model=list[TaskSessionRead])
 def list_all_sessions(
-    status: str | None = None, session: Session = Depends(get_session)
+    status: str | None = None,
+    actor: Worker = Depends(current_worker),
+    session: Session = Depends(get_session),
 ):
-    return list_sessions(status, session)
+    if actor.role == "reviewer":
+        return list_sessions(status, session)
+    rows = get_worker_sessions(actor.id, session)
+    return [row for row in rows if status is None or row.status == status]
 
 
 @router.post("/", response_model=TaskSessionDetail)
 def start_task_session(
-    data: TaskSessionCreate, session: Session = Depends(get_session)
+    data: TaskSessionCreate,
+    actor: Worker = Depends(current_worker),
+    session: Session = Depends(get_session),
 ):
+    if actor.role != "worker" or data.worker_id != actor.id:
+        raise HTTPException(
+            status_code=403,
+            detail="You can only start tasks in your own workspace",
+        )
+    pack = session.exec(
+        select(TaskPack).where(
+            TaskPack.pack_id == data.pack_id,
+            TaskPack.version == data.version,
+            TaskPack.is_active == True,
+        )
+    ).first()
+    if not pack:
+        raise HTTPException(status_code=404, detail="Task pack not found")
+    assigned = session.exec(
+        select(WorkerTaskPack).where(
+            WorkerTaskPack.worker_id == actor.id,
+            WorkerTaskPack.task_pack_id == pack.id,
+        )
+    ).first()
+    if not assigned:
+        raise HTTPException(status_code=404, detail="Task pack not found")
     try:
         task_session = create_task_session(
             data.worker_id, data.pack_id, data.version, session

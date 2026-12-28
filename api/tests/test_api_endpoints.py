@@ -1,122 +1,95 @@
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy.pool import StaticPool
-from sqlmodel import Session, SQLModel, create_engine
-
-from api.app.core.database import get_session
-from api.app.main import app
-
-
-@pytest.fixture
-def client(monkeypatch):
-    engine = create_engine(
-        "sqlite://",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-
-    SQLModel.metadata.create_all(engine)
-
-    def override_get_session():
-        with Session(engine) as session:
-            yield session
-
-    app.dependency_overrides[get_session] = override_get_session
-
-    with TestClient(app) as test_client:
-        yield test_client
-
-    app.dependency_overrides.clear()
-    engine.dispose()
-
-
 def test_health_and_version(client):
     assert client.get("/health").json() == {"status": "healthy"}
     assert client.get("/version").json() == {"version": "1.0.0"}
 
 
-def test_worker_api(client):
+def test_registration_creates_worker_account_and_session(client):
     response = client.post(
-        "/workers/",
+        "/auth/register",
         json={
-            "name": "Test Worker",
+            "name": "Ravi",
             "phone": "9876543210",
-            "role": "worker",
+            "password": "a strong worker password",
         },
     )
-
-    assert response.status_code == 200
-    worker_id = response.json()["id"]
-
-    workers = client.get("/workers/")
-    assert workers.status_code == 200
-    assert any(worker["id"] == worker_id for worker in workers.json())
-
-    updated = client.patch(
-        f"/workers/{worker_id}",
-        json={"name": "Updated Worker"},
-    )
-    assert updated.status_code == 200
-    assert updated.json()["name"] == "Updated Worker"
-
-    deleted = client.delete(f"/workers/{worker_id}")
-    assert deleted.status_code == 200
+    assert response.status_code == 201
+    account = response.json()
+    assert account["name"] == "Ravi"
+    assert account["role"] == "worker"
+    assert account["is_demo"] is False
+    assert "httponly" in response.headers["set-cookie"].lower()
+    assert client.get("/auth/me").json()["id"] == account["id"]
+    assert client.get("/task-packs/").json() == []
+    assert client.get("/task-sessions/worker/1").status_code == 404
 
 
-def test_task_pack_api(client):
+def test_worker_cannot_promote_or_deactivate_an_account(client):
+    response = client.patch("/workers/1", json={"role": "reviewer"})
+    assert response.status_code == 403
+    response = client.delete("/workers/1")
+    assert response.status_code == 403
+
+
+def test_demo_task_pack_api(client):
     response = client.post("/task-packs/load")
-
     assert response.status_code == 200
     assert response.json()["count"] == 2
-
     packs = client.get("/task-packs/")
     assert packs.status_code == 200
     assert len(packs.json()) == 2
 
 
-def test_task_session_api(client):
-    worker_response = client.post(
-        "/workers/",
+def test_new_worker_cannot_load_demo_task_packs(client):
+    response = client.post(
+        "/auth/register",
         json={
-            "name": "Session Worker",
+            "name": "Mina",
             "phone": "9876543211",
+            "password": "another strong password",
         },
     )
-    worker_id = worker_response.json()["id"]
+    assert response.status_code == 201
+    assert client.post("/task-packs/load").status_code == 403
 
+
+def test_task_session_api(client):
+    worker = client.get("/auth/me").json()
     client.post("/task-packs/load")
-
-    packs = client.get("/task-packs/").json()
-    pack = packs[0]
-
-    session_response = client.post(
+    pack = client.get("/task-packs/").json()[0]
+    response = client.post(
         "/task-sessions/",
         json={
-            "worker_id": worker_id,
+            "worker_id": worker["id"],
             "pack_id": pack["pack_id"],
             "version": pack["version"],
         },
     )
-
-    assert session_response.status_code == 200
-    session_id = session_response.json()["id"]
-
-    retrieved = client.get(f"/task-sessions/{session_id}")
-    assert retrieved.status_code == 200
-
-    worker_sessions = client.get(f"/task-sessions/worker/{worker_id}")
-    assert worker_sessions.status_code == 200
-    assert len(worker_sessions.json()) == 1
+    assert response.status_code == 200
+    session_id = response.json()["id"]
+    assert client.get(f"/task-sessions/{session_id}").status_code == 200
+    assert [row["id"] for row in client.get(f"/task-sessions/worker/{worker['id']}").json()] == [session_id]
 
 
-def test_invalid_task_session(client):
+def test_task_upload_session_starts_empty_account_workflow(client):
     response = client.post(
-        "/task-sessions/",
+        "/auth/register",
         json={
-            "worker_id": 9999,
-            "pack_id": "UNKNOWN_PACK",
-            "version": 1,
+            "name": "Tara",
+            "phone": "9876543212",
+            "password": "third strong password",
         },
     )
+    assert response.status_code == 201
+    started = client.post("/task-packs/start-upload")
+    assert started.status_code == 200
+    detail = client.get(f"/task-sessions/{started.json()['id']}")
+    assert detail.status_code == 200
+    assert detail.json()["status"] == "created"
 
-    assert response.status_code == 404
+
+def test_invalid_task_session_owner_is_forbidden(client):
+    response = client.post(
+        "/task-sessions/",
+        json={"worker_id": 9999, "pack_id": "UNKNOWN_PACK", "version": 1},
+    )
+    assert response.status_code == 403

@@ -2,7 +2,7 @@ import json
 
 from sqlmodel import Session, select
 
-from api.app.models import TaskPack
+from api.app.models import TaskPack, WorkerTaskPack
 from api.app.schemas.task_pack import TaskPackSchema
 
 
@@ -43,4 +43,31 @@ def register_task_pack(task_pack: TaskPackSchema, session: Session):
 def get_all_task_packs(session: Session):
     statement = select(TaskPack).where(TaskPack.is_active == True)
 
+    return session.exec(statement).all()
+
+
+def assign_task_pack(worker_id: int, task_pack_id: int, session: Session) -> None:
+    existing = session.exec(
+        select(WorkerTaskPack).where(
+            WorkerTaskPack.worker_id == worker_id,
+            WorkerTaskPack.task_pack_id == task_pack_id,
+        )
+    ).first()
+    if existing:
+        return
+    session.add(WorkerTaskPack(worker_id=worker_id, task_pack_id=task_pack_id))
+    session.commit()
+
+
+def get_worker_task_packs(worker_id: int, session: Session):
+    statement = (
+        select(TaskPack)
+        .join(WorkerTaskPack, WorkerTaskPack.task_pack_id == TaskPack.id)
+        .where(
+            WorkerTaskPack.worker_id == worker_id,
+            TaskPack.is_active == True,
+            ~TaskPack.pack_id.startswith("draft_"),
+        )
+        .order_by(TaskPack.id)
+    )
     return session.exec(statement).all()

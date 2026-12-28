@@ -1,4 +1,5 @@
 from .audit_log import AuditLog as AuditLog
+from .auth_session import AuthSession as AuthSession
 from .call_metric import CallMetric as CallMetric
 from .candidate import CandidateValue as CandidateValue
 from .evidence import Evidence as Evidence
@@ -10,3 +11,4 @@ from .step_status import StepStatus as StepStatus
 from .task_pack import TaskPack as TaskPack
 from .task_session import TaskSession as TaskSession
 from .worker import Worker as Worker
+from .worker_task_pack import WorkerTaskPack as WorkerTaskPack

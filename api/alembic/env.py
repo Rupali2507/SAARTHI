@@ -16,6 +16,7 @@ from sqlmodel import SQLModel
 
 from api.app.models import (  # noqa: F401
     AuditLog,
+    AuthSession,
     CallMetric,
     Evidence,
     Observation,
@@ -24,6 +25,7 @@ from api.app.models import (  # noqa: F401
     TaskPack,
     TaskSession,
     Worker,
+    WorkerTaskPack,
 )
 
 target_metadata = SQLModel.metadata

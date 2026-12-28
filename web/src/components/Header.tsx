@@ -1,56 +1,55 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
+import { BrandMark } from "@/components/BrandMark";
+import { api, type AuthUser } from "@/lib/api";
 import { updateSettings, useSettings } from "@/lib/settings";
+import { useLoad } from "@/lib/use-load";
 
 export function Header() {
   const settings = useSettings();
   const router = useRouter();
+  const pathname = usePathname();
+  const account = useLoad<AuthUser>(
+    pathname === "/" || pathname === "/home" || pathname === "/login" ? null : "/auth/me",
+  );
+  const [signingOut, setSigningOut] = useState(false);
 
-  function chooseRole(role: "worker" | "reviewer") {
-    updateSettings({ role });
-    router.push(role === "worker" ? "/" : "/reviewer");
+  if (pathname === "/" || pathname === "/home" || pathname === "/login") return null;
+
+  async function signOut() {
+    setSigningOut(true);
+    try {
+      await api.post("/auth/logout");
+    } catch {
+      // Local sign-out still navigates away if the API is unavailable.
+    }
+    router.replace("/login");
   }
 
+  if (!account.data) return null;
+  const home = account.data.role === "worker" ? "/workspace" : "/reviewer";
+
   return (
-    <header className="sticky top-0 z-10 border-b border-border bg-surface">
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-2">
-        <Link href="/" className="tap flex items-center text-lg font-bold text-brand">
-          <span aria-hidden className="mr-2 grid size-8 place-items-center rounded-[10px] bg-brand text-brand-contrast">
-            ≋
-          </span>
+    <header className="site-header sticky top-0 z-10 border-b border-border">
+      <div className="site-header-inner flex flex-wrap items-center justify-between gap-2">
+        <Link href={home} className="site-brand tap flex items-center text-lg font-bold">
+          <BrandMark className="site-brand-mark mr-2" />
           <span className="leading-tight text-foreground">
-            SAARTHI
-            <span className="block text-xs font-medium text-muted">
-              {settings.role === "worker" ? "Field Worker" : "Reviewer"}
-            </span>
+            <span className="site-wordmark">SAARTHI</span>
+            <span className="block text-xs font-medium text-muted">{account.data.role === "worker" ? "Field Worker" : "Reviewer"}</span>
           </span>
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div role="group" aria-label="Role" className="flex overflow-hidden rounded-lg border border-border">
-            {(["worker", "reviewer"] as const).map((role) => (
-              <button
-                key={role}
-                type="button"
-                aria-pressed={settings.role === role}
-                onClick={() => chooseRole(role)}
-                className={`tap px-3 text-sm font-semibold capitalize ${
-                  settings.role === role ? "bg-brand text-brand-contrast" : "bg-surface text-foreground"
-                }`}
-              >
-                {role}
-              </button>
-            ))}
-          </div>
-
           <label className="sr-only" htmlFor="language">
             Language
           </label>
           <select
             id="language"
-            className="field !w-auto !min-h-[44px]"
+            className="site-control field !w-auto !min-h-[44px]"
             value={settings.language}
             onChange={(event) => updateSettings({ language: event.target.value as "auto" | "en" | "hi" })}
           >
@@ -61,7 +60,7 @@ export function Header() {
 
           <button
             type="button"
-            className="btn"
+            className="site-control btn"
             aria-pressed={settings.largeText}
             onClick={() => updateSettings({ largeText: !settings.largeText })}
           >
@@ -70,11 +69,14 @@ export function Header() {
 
           <button
             type="button"
-            className="btn"
+            className="site-control btn"
             aria-pressed={settings.highContrast}
             onClick={() => updateSettings({ highContrast: !settings.highContrast })}
           >
             Contrast
+          </button>
+          <button type="button" className="site-control btn" onClick={signOut} disabled={signingOut}>
+            {signingOut ? "Signing out…" : "Sign out"}
           </button>
         </div>
       </div>

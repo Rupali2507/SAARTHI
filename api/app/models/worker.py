@@ -7,3 +7,5 @@ class Worker(SQLModel, table=True):
     phone: str = Field(index=True)
     role: str = "worker"
     is_active: bool = True
+    password_hash: str | None = None
+    is_demo: bool = False

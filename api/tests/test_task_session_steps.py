@@ -1,46 +1,4 @@
-import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy.pool import StaticPool
-from sqlmodel import Session, SQLModel, create_engine
-
-from api.app.core.database import get_session
-from api.app.main import app
-from api.tests.conftest import fill_fields
-
-
-@pytest.fixture
-def client():
-    engine = create_engine(
-        "sqlite://",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
-    )
-    SQLModel.metadata.create_all(engine)
-
-    def override_get_session():
-        with Session(engine) as session:
-            yield session
-
-    app.dependency_overrides[get_session] = override_get_session
-    with TestClient(app) as test_client:
-        yield test_client
-
-    app.dependency_overrides.clear()
-    engine.dispose()
-
-
-@pytest.fixture
-def new_session(client):
-    """Start a SERVICE_VISIT_001 session (step_2 needs step_1, step_3 needs step_2)."""
-    worker = client.post(
-        "/workers/", json={"name": "Asha", "phone": "9876500000"}
-    ).json()
-    client.post("/task-packs/load")
-    response = client.post(
-        "/task-sessions/",
-        json={"worker_id": worker["id"], "pack_id": "SERVICE_VISIT_001", "version": 2},
-    )
-    return response.json()
+from api.tests.conftest import fill_fields, make_current_reviewer
 
 
 def move(client, session_id, step_id, state, reason=None):
@@ -255,6 +213,7 @@ def test_a_step_needs_its_fields_before_capture(client, new_session):
 
 def test_a_reviewer_can_read_but_not_change(client, new_session):
     sid = new_session["id"]
+    make_current_reviewer(client)
     reviewer = {"X-Actor-Role": "reviewer"}
     assert client.get(f"/task-sessions/{sid}", headers=reviewer).status_code == 200
     response = client.post(

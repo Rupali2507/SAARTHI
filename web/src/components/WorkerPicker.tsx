@@ -29,7 +29,8 @@ export function WorkerPicker() {
   const active = workers.data?.filter((worker) => worker.is_active) ?? [];
 
   return (
-    <main className="mx-auto max-w-xl space-y-4 px-4 py-6">
+    <main className="app-page app-page-narrow space-y-5">
+      <p className="app-eyebrow">FIELD WORKSPACE</p>
       <h1 className="text-2xl font-bold">Who is working today?</h1>
 
       {workers.error && (

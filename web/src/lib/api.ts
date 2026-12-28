@@ -10,6 +10,14 @@ export type Worker = {
   is_active: boolean;
 };
 
+export type AuthUser = {
+  id: number;
+  name: string;
+  phone: string;
+  role: "worker" | "reviewer";
+  is_demo: boolean;
+};
+
 export type TaskPackSummary = {
   id: number;
   pack_id: string;
@@ -93,25 +101,26 @@ export class ApiError extends Error {
     this.code = code;
   }
 }
-function actorRole() {
-  try {
-    return JSON.parse(window.localStorage.getItem("saarthi.settings") ?? "{}").role ?? "worker";
-  } catch {
-    return "worker";
-  }
-}
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: Response;
+  const multipart = typeof FormData !== "undefined" && init?.body instanceof FormData;
   try {
     response = await fetch(`${API_URL}${path}`, {
       ...init,
-      headers: { "Content-Type": "application/json", "X-Actor-Role": actorRole(), ...init?.headers },
+      credentials: "include",
+      headers: {
+        ...(multipart ? {} : { "Content-Type": "application/json" }),
+        ...init?.headers,
+      },
     });
   } catch {
     throw new ApiError("Cannot reach the server. Is the API running?", 0);
   }
 
   if (!response.ok) {
+    if (response.status === 401 && !path.startsWith("/auth/")) {
+      window.location.assign("/login");
+    }
     let message = `Request failed (${response.status})`;
     let code: string | undefined;
     try {
@@ -135,8 +144,13 @@ export const api = {
   get: <T>(path: string) => request<T>(path),
   post: <T>(path: string, body?: unknown) =>
     request<T>(path, { method: "POST", body: body ? JSON.stringify(body) : undefined }),
+  upload: <T>(path: string, body: FormData) =>
+    request<T>(path, { method: "POST", body }),
   put: <T>(path: string, body: unknown) =>
     request<T>(path, { method: "PUT", body: JSON.stringify(body) }),
+  patch: <T>(path: string, body: unknown) =>
+    request<T>(path, { method: "PATCH", body: JSON.stringify(body) }),
+  delete: <T>(path: string) => request<T>(path, { method: "DELETE" }),
 };
 
 // What the worker sees when the server refuses something. Keyed by the server's error code.

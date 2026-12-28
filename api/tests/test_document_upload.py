@@ -5,6 +5,7 @@ import pytest
 from PIL import Image, ImageDraw, ImageFilter
 
 from api.app.services import audio_service
+from api.tests.conftest import make_current_reviewer
 
 
 @pytest.fixture(autouse=True)
@@ -161,6 +162,7 @@ def test_a_rejected_document_is_in_the_audit_log(client, new_session):
 
 
 def test_reviewers_cannot_upload_documents(client, new_session):
+    make_current_reviewer(client)
     response = client.post(
         f"/task-sessions/{new_session['id']}/evidence/upload",
         files={"file": ("a.pdf", text_pdf(), "application/pdf")},

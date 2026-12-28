@@ -6,6 +6,7 @@ import pytest
 
 from api.app.services import audio_service, pack_assets
 from api.app.services.task_pack_loader import PACKS_DIR as REAL_PACKS
+from api.tests.conftest import make_current_reviewer
 from api.tests.test_photo_upload import picture, upload
 
 BOX = {"left": 0.1, "top": 0.1, "width": 0.3, "height": 0.3}
@@ -48,6 +49,7 @@ def test_blurring_replaces_the_photo_and_deletes_the_original(client, new_sessio
 def test_a_reviewer_cannot_blur(client, new_session):
     sid = new_session["id"]
     photo = upload(client, sid, picture()).json()
+    make_current_reviewer(client)
     response = blur(client, sid, photo["id"], **{"X-Actor-Role": "reviewer"})
     assert response.status_code == 403
 
@@ -99,12 +101,15 @@ def test_a_supplied_photo_does_not_count_for_the_step(client, monkeypatch, tmp_p
     from api.app.services.task_pack_service import register_task_pack
 
     db = next(app.dependency_overrides[get_session]())
-    register_task_pack(TaskPackSchema.model_validate(pack), db)
-    worker = client.post("/workers/", json={"name": "B", "phone": "9000000000"})
+    saved_pack = register_task_pack(TaskPackSchema.model_validate(pack), db)
+    from api.app.services.task_pack_service import assign_task_pack
+
+    worker = client.get("/auth/me").json()
+    assign_task_pack(worker["id"], saved_pack.id, db)
     session = client.post(
         "/task-sessions/",
         json={
-            "worker_id": worker.json()["id"],
+            "worker_id": worker["id"],
             "pack_id": "EQUIPMENT_CHECK_001",
             "version": 99,
         },

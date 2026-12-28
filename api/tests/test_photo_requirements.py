@@ -7,7 +7,7 @@ from api.app.core.database import get_session
 from api.app.main import app
 from api.app.models import TaskPack
 from api.app.services import photo_rules
-from api.tests.conftest import fill_fields
+from api.tests.conftest import fill_fields, make_current_reviewer
 from api.tests.test_photo_upload import picture, temp_uploads, upload  # noqa: F401
 
 
@@ -170,6 +170,7 @@ def test_a_photo_must_name_a_subject_the_step_asks_for(client, new_session):
 def test_reviewers_cannot_report_a_missing_photo(client, new_session):
     sid = new_session["id"]
     ask_for_photos(client, [{"subject": "nameplate"}])
+    make_current_reviewer(client)
     response = client.post(
         f"/task-sessions/{sid}/steps/step_1/photo-exception",
         json={"reason": "Plate is painted over"},
