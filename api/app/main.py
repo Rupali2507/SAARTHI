@@ -73,3 +73,27 @@ def health():
 @app.get("/version")
 def version():
     return {"version": "1.0.0"}
+
+
+@app.get("/public/metrics")
+def public_metrics(session: Session = Depends(get_session)):
+    """Totals by kind only, safe to show without a login."""
+    totals = summarise(session)
+    kinds: dict[str, dict] = {}
+    for call in totals["calls"]:
+        row = kinds.setdefault(call["kind"], {"count": 0, "total_ms": 0.0})
+        row["count"] += call["count"]
+        row["total_ms"] += call["avg_ms"] * call["count"]
+    return {
+        "total_calls": totals["total_calls"],
+        "p95_ms": totals["p95_ms"],
+        "total_cost_usd": totals["total_cost_usd"],
+        "kinds": [
+            {
+                "kind": kind,
+                "count": row["count"],
+                "avg_ms": round(row["total_ms"] / row["count"]),
+            }
+            for kind, row in sorted(kinds.items())
+        ],
+    }

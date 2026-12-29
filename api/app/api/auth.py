@@ -119,3 +119,37 @@ def logout(request: Request, response: Response, db: Session = Depends(get_sessi
         SESSION_COOKIE, path="/", httponly=True, secure=COOKIE_SECURE, samesite="lax"
     )
     return {"message": "Signed out"}
+
+
+@router.post("/reviewers", response_model=AccountRead, status_code=201)
+def create_reviewer(
+    data: RegisterAccount,
+    actor: Worker = Depends(current_worker),
+    db: Session = Depends(get_session),
+):
+    """A reviewer adds another reviewer. The caller stays signed in as before."""
+    if actor.role != "reviewer":
+        raise HTTPException(
+            status_code=403, detail="Only reviewers can add a reviewer account"
+        )
+    phone = normalize_phone(data.phone)
+    if not 10 <= len(phone) <= 15:
+        raise HTTPException(status_code=422, detail="Enter a valid phone number")
+    if not data.name.strip():
+        raise HTTPException(status_code=422, detail="Enter a name")
+    if db.exec(select(Worker).where(Worker.phone == phone)).first():
+        raise HTTPException(
+            status_code=409, detail="An account already uses this phone number"
+        )
+    reviewer = Worker(
+        name=data.name.strip(),
+        phone=phone,
+        role="reviewer",
+        is_active=True,
+        is_demo=False,
+        password_hash=hash_password(data.password),
+    )
+    db.add(reviewer)
+    db.commit()
+    db.refresh(reviewer)
+    return _account(reviewer)

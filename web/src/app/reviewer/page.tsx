@@ -49,6 +49,9 @@ export default function ReviewerDashboard() {
         <p className="app-eyebrow">REVIEW WORKSPACE</p>
         <h1 className="text-2xl font-bold">Reviewer dashboard</h1>
         <p className="text-muted">Track field submissions, inspect task evidence, and open activity logs.</p>
+        <Link href="/reviewer/new-account" className="btn btn-primary mt-3">
+          + New reviewer account
+        </Link>
       </div>
 
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
