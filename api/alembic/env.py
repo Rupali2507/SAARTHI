@@ -2,6 +2,8 @@ from logging.config import fileConfig
 
 from alembic import context
 from sqlalchemy import engine_from_config, pool
+import os
+
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -11,6 +13,7 @@ config = context.config
 # This line sets up loggers basically.
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
+
 
 from sqlmodel import SQLModel
 
@@ -27,6 +30,10 @@ from api.app.models import (  # noqa: F401
     Worker,
     WorkerTaskPack,
 )
+
+# Use the same database as the API when DATABASE_URL is set.
+if os.getenv("DATABASE_URL"):
+    config.set_main_option("sqlalchemy.url", os.environ["DATABASE_URL"])
 
 target_metadata = SQLModel.metadata
 
