@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BrandMark } from "@/components/BrandMark";
+import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 
 export function PublicHome() {
   return (
@@ -13,6 +14,7 @@ export function PublicHome() {
         <nav className="public-home-nav-links" aria-label="Main navigation">
           <Link href="#how-it-works">How it works</Link>
           <Link href="#capabilities">What SAARTHI does</Link>
+          <ThemeSwitcher />
           <Link href="/login" className="public-signin-link">
             <SignInIcon />
             <span>Sign in</span>

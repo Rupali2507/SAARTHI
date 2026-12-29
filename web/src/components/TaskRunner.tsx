@@ -1,23 +1,34 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { FieldsForm } from "@/components/FieldsForm";
+import { useState } from "react";
 import { BrandMark } from "@/components/BrandMark";
-import Link from "next/link";
-import { Timeline } from "@/components/Timeline";
-import { EvidenceGallery } from "@/components/EvidenceGallery";
+import { ThemeSwitcher } from "@/components/ThemeSwitcher";
+import { StepRecord } from "@/components/StepRecord";
+import type { Item } from "@/components/EvidenceViewer";
 import {
   api,
   friendlyError,
   STEP_STATE,
   type TaskSessionDetail,
+  type FieldRead,
+  type TimelineEntry,
 } from "@/lib/api";
 import { ChatPanel } from "@/components/ChatPanel";
 import { useLoad } from "@/lib/use-load";
 import { useText } from "@/lib/text";
 import { updateSettings, useSettings } from "@/lib/settings";
 import { PhotoCapture } from "@/components/PhotoCapture";
-import { ValuesPanel } from "@/components/ValuesPanel";
+
+function checklistLabel(instruction: string) {
+  return instruction
+    .replace(/^\s*\[[ xX]\]\s*/, "")
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/#{1,6}\s*/g, " ")
+    .replace(/_{3,}/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /** The guided checklist: one step per screen. All rules are decided by the server. */
 export function TaskRunner({
   data,
@@ -36,12 +47,15 @@ export function TaskRunner({
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [submittedNow, setSubmittedNow] = useState(false);
   const [refresh, setRefresh] = useState(0);
-  const photosRef = useRef<HTMLDivElement>(null);
   const audit = useLoad<{ valid: boolean; entries: number }>(`/task-sessions/${data.id}/audit/verify?r=${refresh}`);
+  const evidence = useLoad<Item[]>(`/task-sessions/${data.id}/evidence?r=${refresh}`);
+  const activity = useLoad<TimelineEntry[]>(`/task-sessions/${data.id}/timeline?r=${refresh}`);
+  const recordedFields = useLoad<FieldRead[]>(`/task-sessions/${data.id}/fields?r=${refresh}`);
 
   const steps = data.steps;
-  const { language, readAloud } = useSettings();
+  const { language } = useSettings();
   const t = useText();
   const say = (item?: { instruction: string; instruction_hi?: string | null }) =>
     (language === "hi" && item?.instruction_hi) || item?.instruction;
@@ -84,15 +98,34 @@ export function TaskRunner({
     if (state === "captured" && steps[index + 1]) setViewedId(steps[index + 1].step_id);
   }
 
-  function submitTask() {
-    return run(() => api.post(`/task-sessions/${data.id}/submit`));
+  async function submitTask() {
+    const ok = await run(() => api.post(`/task-sessions/${data.id}/submit`));
+    if (ok) setSubmittedNow(true);
+  }
+
+  if (submittedNow) {
+    return (
+      <section className="task-submit-confirmation" role="status">
+        <div className="task-submit-card">
+          <span className="task-submit-check" aria-hidden="true">✓</span>
+          <h1>Task submitted successfully</h1>
+          <p>Your task has been completed and submitted for review.</p>
+          <a href="/workspace" className="btn btn-primary">Back to workspace</a>
+        </div>
+      </section>
+    );
   }
 
   if (!step) return <p className="text-muted">This task has no steps.</p>;
 
   const state = STEP_STATE[step.state] ?? { symbol: "?", label: step.state };
   const percent = data.progress.total ? Math.round((data.progress.captured / data.progress.total) * 100) : 0;
+  const completedCount = steps.filter(
+    (item) => item.state === "captured" || item.state === "skipped_with_reason",
+  ).length;
+  const checklistPercent = steps.length ? Math.round((completedCount / steps.length) * 100) : 0;
   const canUpload = step.required_evidence_types.includes("photo") || (step.photos?.length ?? 0) > 0;
+
 
   function show(id: string) {
     setViewedId(id);
@@ -102,26 +135,33 @@ export function TaskRunner({
   }
 
   const checklist = (
-    <ol className="space-y-1">
+    <ol className="task-checklist-list">
       {steps.map((item, i) => {
         const look = STEP_STATE[item.state] ?? { symbol: "?", label: item.state };
         const unavailable = item.locked && item.state === "pending";
+        const label = checklistLabel(say(item) || item.step_id);
+        const completed = item.state === "captured" || item.state === "skipped_with_reason";
         return (
           <li key={item.step_id}>
             <button
               type="button"
               aria-current={i === index ? "step" : undefined}
               aria-disabled={unavailable || undefined}
+              aria-label={`Step ${i + 1}: ${label}, ${look.label}${item.mandatory ? "" : ", optional"}`}
               disabled={unavailable}
-              className={`flex min-h-11 w-full items-center gap-2 rounded-lg border px-2 text-left text-sm ${i === index ? "border-accent bg-info-soft" : "border-transparent text-muted"}`}
+              className={`task-checklist-step${i === index ? " is-current" : ""}${completed ? " is-complete" : ""}${item.state === "pending" ? " is-pending" : ""}${unavailable ? " is-locked" : ""}`}
               onClick={() => {
                 if (!unavailable) show(item.step_id);
               }}
             >
-              <span aria-hidden>{look.symbol}</span>
-              <span className="sr-only">{look.label}</span>
-              {i + 1}. {say(item) || item.step_id}
-              {!item.mandatory && " (optional)"}
+              <span className="task-checklist-step-number" aria-hidden="true">{String(i + 1).padStart(2, "0")}</span>
+              <span className="task-checklist-step-copy">
+                <span className="task-checklist-step-label" title={label}>{label}</span>
+                <span className="task-checklist-step-status">
+                  {item.state === "captured" ? "Completed" : item.state === "skipped_with_reason" ? "Skipped with reason" : look.label}{item.mandatory ? "" : " · Optional"}
+                </span>
+              </span>
+              <span className="task-checklist-step-icon" aria-hidden="true">{item.state === "skipped_with_reason" ? "–" : completed ? "✓" : look.symbol}</span>
             </button>
           </li>
         );
@@ -135,25 +175,13 @@ export function TaskRunner({
         <span>STEP {index + 1} · {step.mandatory ? "REQUIRED" : "OPTIONAL"}</span>
         <span>{state.symbol} {state.label}</span>
       </p>
-      <p className="font-semibold">{say(step) || step.step_id}</p>
+      <p className="font-semibold">{checklistLabel(say(step) || step.step_id)}</p>
         {step.reason && (
           <p className="text-sm">
             <span className="font-medium">Reason given:</span> {step.reason}
           </p>
         )}
 
-        {canUpload && (
-          <div ref={photosRef} className="task-card-photo scroll-mt-4">
-            <PhotoCapture
-              key={step.step_id}
-              sessionId={data.id}
-              step={step}
-              closed={closed}
-              onChanged={afterChange}
-              refresh={refresh}
-            />
-          </div>
-        )}
 
         {step.locked && step.state === "pending" && (
           <p className="rounded-lg bg-warn-soft p-3 text-warn" role="status">
@@ -165,6 +193,17 @@ export function TaskRunner({
           <p role="alert" className="rounded-lg bg-danger-soft p-3 text-danger">
             {message}
           </p>
+        )}
+
+
+        {submitted && <p role="status" className="text-ok">✓ This task was submitted for review.</p>}
+        {data.status === "ready_for_review" && !closed && (
+          <div className="space-y-2">
+            <p role="status" className="text-ok">✓ All required steps are done.</p>
+            <button type="button" className="btn btn-primary w-full" disabled={busy} onClick={submitTask}>
+              {t("Submit for review")}
+            </button>
+          </div>
         )}
 
         {/* Actions for this step's current state */}
@@ -237,37 +276,47 @@ export function TaskRunner({
   return (
     <div className="task-app">
       <aside className="task-sidebar hidden md:flex">
-        <div className="space-y-2">
-          <p className="font-mono text-xs text-muted">CHECKLIST · {index + 1} / {steps.length}</p>
+        <div className="task-sidebar-main">
+          <div className="task-sidebar-heading">
+            <div>
+              <p className="task-sidebar-eyebrow">FIELD WORK PLAN</p>
+              <h2>Checklist</h2>
+            </div>
+            <span className="task-sidebar-count">{completedCount}<span> / {steps.length}</span></span>
+          </div>
+          <div
+            className="task-sidebar-progress"
+            role="progressbar"
+            aria-label="Checklist progress"
+            aria-valuemin={0}
+            aria-valuemax={steps.length}
+            aria-valuenow={completedCount}
+          >
+            <span style={{ width: `${checklistPercent}%` }} />
+          </div>
+          <p className="task-sidebar-hint">Step {index + 1} of {steps.length} · {checklistPercent}% complete</p>
           {checklist}
         </div>
         {audit.data && (
           <div className="task-audit rounded-xl border border-border p-3 text-sm text-muted">
-            <p className="font-mono text-xs">AUDIT CHAIN</p>
-            <span>{audit.data.entries} entries · {audit.data.valid ? "hash chain verified" : "chain broken"}</span>
+            <span className={`task-audit-indicator${audit.data.valid ? " is-valid" : ""}`} aria-hidden="true">
+              {audit.data.valid ? "✓" : "!"}
+            </span>
+            <div>
+              <p className="font-mono text-xs">ACTIVITY LOG</p>
+              <span>{audit.data.entries} {audit.data.entries === 1 ? "entry" : "entries"} · {audit.data.valid ? "Verified" : "Needs review"}</span>
+            </div>
           </div>
         )}
       </aside>
 
       <div className="task-main">
         <header className="task-topbar">
-          <Link href="/workspace" className="task-back btn" aria-label="Back to tasks">← <span>Tasks</span></Link>
+          <a href="/workspace" className="task-back btn" aria-label="Back to tasks">← <span>Tasks</span></a>
           <BrandMark className="task-mark" width={38} height={29} />
           <h1 className="task-heading min-w-0 flex-1 truncate">
             <b>SAARTHI</b> <span className="text-muted">/ {title}</span>
           </h1>
-          <button
-            type="button"
-            className="task-voice-toggle"
-            aria-pressed={readAloud}
-            onClick={() => {
-              window.speechSynthesis?.cancel();
-              updateSettings({ readAloud: !readAloud });
-            }}
-          >
-            <span className={`task-status-dot ${readAloud ? "is-on" : ""}`} aria-hidden="true" />
-            Voice {readAloud ? "On" : "Off"}
-          </button>
           <select
             aria-label="Language"
             className="task-language btn bg-surface"
@@ -278,11 +327,12 @@ export function TaskRunner({
             <option value="en">EN</option>
             <option value="hi">HI</option>
           </select>
+          <ThemeSwitcher />
         </header>
 
         <div className="task-content">
           <div className="task-content-inner">
-        <div className="task-progress space-y-2">
+        <div className="task-progress space-y-2 md:hidden">
           <button type="button" className="flex w-full justify-between gap-2 text-left text-sm" aria-expanded={drawerOpen} onClick={() => setDrawerOpen((open) => !open)}>
             <span>Step {index + 1} of {steps.length}<span className="md:hidden"> ▾</span></span>
             <span className="font-mono text-muted">{percent}% Complete</span>
@@ -292,33 +342,17 @@ export function TaskRunner({
           </div>
           {drawerOpen && <div className="md:hidden">{checklist}</div>}
         </div>
-                {(data.status === "ready_for_review" || submitted) && (
-          <section aria-label="Finish" className="task-finish mb-3 space-y-2 rounded-2xl border border-accent p-3">
-            {submitted ? (
-              <p role="status">✓ This task was submitted for review.</p>
-            ) : (
-              <>
-                <p role="status">All steps are done.</p>
-                {closed ? (
-                  <p className="text-muted">Read-only in reviewer mode.</p>
-                ) : (
-                  <button type="button" className="btn btn-primary w-full" disabled={busy} onClick={submitTask}>
-                    {t("Submit for review")}
-                  </button>
-                )}
-              </>
-            )}
-            {message && (
-              <p role="alert" className="text-danger">
-                {message}
-              </p>
-            )}
-          </section>
-        )}
-
         <ChatPanel
           sessionId={data.id}
           currentStepId={step.step_id}
+          completedSteps={steps.slice(0, index)
+            .filter((item) => item.state === "captured" || item.state === "skipped_with_reason")
+            .map((item) => ({
+              id: item.step_id,
+              instruction: say(item) || item.step_id,
+              skipped: item.state === "skipped_with_reason",
+              reason: item.reason,
+            }))}
           closed={closed}
           instruction={say(step)}
           onNext={() => {
@@ -332,70 +366,28 @@ export function TaskRunner({
             afterChange();
           }}
           card={card}
-          canUpload={canUpload}
-          onUpload={() => photosRef.current?.scrollIntoView({ behavior: "smooth" })}
           onFlag={step.state === "active" ? () => moveTo("needs_attention") : undefined}
-        />
+        >
 
         <details className="border-t border-border py-3">
-          <summary className="tap">Evidence, details and finish</summary>
-          <div className="space-y-4 pt-3">
-        <EvidenceGallery
-          sessionId={data.id}
-          stepId={step.step_id}
-          closed={closed}
-          refresh={refresh}
-          onChanged={afterChange}
-        />
-        <ValuesPanel
-        sessionId={data.id}
-        closed={closed}
-        refresh={refresh}
-        onChanged={afterChange}
-        onGoToStep={(stepId) => {
-          setViewedId(stepId);
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        }}
-      />
-      {/* Details the pack asks for */}
-      <section aria-labelledby="details-title" className="space-y-3">
-        <h2 id="details-title" className="text-lg font-semibold">
-          {t("Details to record")}
-        </h2>
-        <FieldsForm sessionId={data.id}  closed={closed} onSaved={() => setRefresh((n) => n + 1)} refresh={refresh}/>
-      </section>
-
-      {/* Submit */}
-      <section aria-labelledby="submit-title" className="card space-y-2">
-        <h2 id="submit-title" className="font-semibold">
-          Finish
-        </h2>
-        {submitted ? (
-            <p className="text-ok">This task was submitted for review.</p>
-            ) : closed ? (
-            <p className="text-muted">Read-only in reviewer mode.</p>
-            ) : data.status === "ready_for_review" ? (
-          <button type="button" className="btn btn-primary w-full" disabled={busy} onClick={submitTask}>
-            {t("Submit for review")}
-          </button>
-        ) : (
-          <p className="text-muted">
-            {data.progress.mandatory_pending} required{" "}
-            {data.progress.mandatory_pending === 1 ? "step is" : "steps are"} still open
-            {data.status === "blocked" ? ", and a step needs attention" : ""}. You can submit when they are done.
-          </p>
-        )}
-      </section>
-
-      {/* Timeline */}
-      <section aria-labelledby="timeline-title" className="space-y-2">
-        <h2 id="timeline-title" className="text-lg font-semibold">
-          Recent activity
-        </h2>
-        <Timeline sessionId={data.id} refresh={refresh} />
-      </section>
+          <summary className="tap">Task evidence</summary>
+          <div className="space-y-3 pt-3">
+            {steps.map((item, i) => (
+              <StepRecord key={item.step_id} sessionId={data.id} stepId={item.step_id}
+                title={`Step ${i + 1} · ${checklistLabel(say(item) || item.step_id)}`}
+                evidence={evidence.data ?? []} activity={activity.data ?? []}
+                fields={recordedFields.data ?? []} closed={closed || item.step_id !== step.step_id}
+                refresh={refresh} onChanged={afterChange}>
+                {!closed && item.step_id === step.step_id && canUpload && (
+                  <PhotoCapture key={step.step_id} sessionId={data.id} step={step}
+                    closed={closed} onChanged={afterChange} refresh={refresh} />
+                )}
+              </StepRecord>
+            ))}
           </div>
         </details>
+
+        </ChatPanel>
           </div>
         </div>
       </div>

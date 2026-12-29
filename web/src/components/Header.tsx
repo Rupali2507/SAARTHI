@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BrandMark } from "@/components/BrandMark";
+import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { api, type AuthUser } from "@/lib/api";
 import { updateSettings, useSettings } from "@/lib/settings";
 import { useLoad } from "@/lib/use-load";
@@ -38,6 +39,25 @@ export function Header() {
   if (!account.data) return null;
   const home = account.data.role === "worker" ? "/workspace" : "/reviewer";
 
+  if (pathname === "/workspace") {
+    return (
+      <nav aria-label="Workspace navigation" className="workspace-nav">
+        <div className="workspace-nav-inner">
+          <Link href="/workspace" className="workspace-nav-brand">
+            <BrandMark width={44} height={34} />
+            <span>SAARTHI</span>
+          </Link>
+          <div className="workspace-nav-actions">
+            <ThemeSwitcher />
+            <button type="button" className="btn" onClick={signOut} disabled={signingOut}>
+              {signingOut ? "Logging out…" : "Log out"}
+            </button>
+          </div>
+        </div>
+      </nav>
+    );
+  }
+
   return (
     <header className="site-header sticky top-0 z-10 border-b border-border">
       <div className="site-header-inner flex flex-wrap items-center justify-between gap-2">
@@ -63,6 +83,8 @@ export function Header() {
             <option value="en">English</option>
             <option value="hi">हिन्दी</option>
           </select>
+
+          <ThemeSwitcher />
 
           <button
             type="button"

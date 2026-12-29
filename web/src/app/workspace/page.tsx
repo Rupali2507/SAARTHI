@@ -47,7 +47,7 @@ function Dashboard({ account }: { account: AuthUser }) {
     setMessage("");
     try {
       const created = await api.post<{ id: number }>("/task-packs/start-upload");
-      router.push(`/task/${created.id}`);
+      router.push(`/task/${created.id}?upload=1`);
     } catch (problem) {
       setMessage((problem as Error).message);
       setBusy(false);

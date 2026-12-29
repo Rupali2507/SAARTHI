@@ -12,20 +12,24 @@ export function EvidenceGallery({
   closed,
   refresh,
   onChanged,
+  items,
+  readOnly = false,
 }: {
   sessionId: number;
   stepId: string;
   closed: boolean;
   refresh: number;
   onChanged: () => void;
+  items?: Item[];
+  readOnly?: boolean;
 }) {
   const [version, setVersion] = useState(0);
   const [openId, setOpenId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
-  const list = useLoad<Item[]>(`/task-sessions/${sessionId}/evidence?r=${refresh}.${version}`);
+  const list = useLoad<Item[]>(items ? null : `/task-sessions/${sessionId}/evidence?r=${refresh}.${version}`);
 
-  const all = list.data ?? [];
+  const all = (items ?? list.data ?? []).filter((item) => item.step_id === stepId);
   const replaced = new Set(all.map((i) => i.supersedes_id));
   const files = all.filter((i) => ["photo", "document", "audio"].includes(i.type) && !replaced.has(i.id));
   const open = files.find((i) => i.id === openId);
@@ -59,11 +63,11 @@ export function EvidenceGallery({
   }
 
   return (
-    <section className="card space-y-3" aria-labelledby="gallery-title">
-      <h3 id="gallery-title" className="font-semibold">
+    <section className="card space-y-3" aria-label="Step evidence">
+      <h3 className="font-semibold">
         Evidence ({files.length})
       </h3>
-      {!closed && (
+      {!closed && !readOnly && (
         <label className="btn w-full cursor-pointer focus-within:outline">
           {busy ? "Checking…" : "Upload document (PDF, JPG, PNG)"}
           <input
@@ -90,7 +94,7 @@ export function EvidenceGallery({
           key={open.id}
           sessionId={sessionId}
           item={open}
-          closed={closed}
+          closed={closed || readOnly}
           onChanged={changed}
           onClose={() => setOpenId(null)}
         />

@@ -7,6 +7,7 @@ import { api, friendlyError } from "@/lib/api";
 import type { TaskSessionDetail } from "@/lib/api";
 import { updateSettings, useSettings } from "@/lib/settings";
 import { SaarthiOrb } from "@/components/SaarthiOrb";
+import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 
 const TASKLIST_ACCEPT = ".pdf,.docx,.txt,.md,.csv,.png,.jpg,.jpeg,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown,text/csv,image/png,image/jpeg";
 const TASKLIST_PROMPT = "Please upload your own task list to start working. I'll turn it into an ordered checklist and guide you through each step.";
@@ -59,19 +60,22 @@ export function TaskListStart({
     <main className="task-theme task-landing-theme">
       <header className="task-landing-header">
         <LinkHome />
-        <button
-          type="button"
-          className="task-landing-voice"
-          aria-pressed={readAloud}
-          onClick={() => {
-            const next = !readAloud;
-            if (!next) window.speechSynthesis?.cancel();
-            updateSettings({ readAloud: next });
-          }}
-        >
-          <span className={`task-status-dot ${readAloud ? "is-on" : ""}`} aria-hidden="true" />
-          Voice {readAloud ? "On" : "Off"}
-        </button>
+        <div className="task-landing-header-actions">
+          <ThemeSwitcher />
+          <button
+            type="button"
+            className="task-landing-voice"
+            aria-pressed={readAloud}
+            onClick={() => {
+              const next = !readAloud;
+              if (!next) window.speechSynthesis?.cancel();
+              updateSettings({ readAloud: next });
+            }}
+          >
+            <span className={`task-status-dot ${readAloud ? "is-on" : ""}`} aria-hidden="true" />
+            Voice {readAloud ? "On" : "Off"}
+          </button>
+        </div>
       </header>
 
       <section className="task-landing-content" aria-labelledby="tasklist-welcome">

@@ -48,7 +48,7 @@ export default function ReviewerDashboard() {
       <div>
         <p className="app-eyebrow">REVIEW WORKSPACE</p>
         <h1 className="text-2xl font-bold">Reviewer dashboard</h1>
-        <p className="text-muted">Read-only. Evidence and decisions appear here in a later phase.</p>
+        <p className="text-muted">Track field submissions, inspect task evidence, and open activity logs.</p>
       </div>
 
       <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -62,6 +62,8 @@ export default function ReviewerDashboard() {
         ))}
       </dl>
 
+      <section aria-labelledby="review-queue-title" className="space-y-3">
+      <h2 id="review-queue-title" className="text-lg font-semibold">Review queue</h2>
       <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-2">
         {STATUS_FILTERS.map((status) => (
           <button
@@ -122,6 +124,7 @@ export default function ReviewerDashboard() {
           </table>
         </div>
       )}
+      </section>
     </main>
   );
 }

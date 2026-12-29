@@ -23,6 +23,27 @@
   --info-soft: #202027;
 }
 
+:root[data-theme="light"] {
+  color-scheme: light;
+  --background: #f7f6f2;
+  --surface: #ffffff;
+  --surface-raised: #eeedf2;
+  --foreground: #211f27;
+  --muted: #625f6b;
+  --border: #d9d6df;
+  --brand: #d4cffb;
+  --brand-contrast: #201d36;
+  --accent: #594eaa;
+  --gold: #805c1e;
+  --ok: #14744f;
+  --ok-soft: #e6f4ed;
+  --warn: #805b17;
+  --warn-soft: #fbf2dc;
+  --danger: #a52b32;
+  --danger-soft: #fae9ea;
+  --info-soft: #eeedf2;
+}
+
 /* High-contrast mode (toggle in the header). */
 :root[data-contrast="high"] {
   color-scheme: light;
@@ -74,6 +95,64 @@ body {
   line-height: 1.5;
 }
 
+.workspace-nav {
+  position: sticky;
+  z-index: 10;
+  top: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--foreground);
+}
+
+.workspace-nav-inner {
+  display: flex;
+  width: min(100%, 1200px);
+  min-height: 64px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-inline: auto;
+  padding: 8px clamp(16px, 3vw, 36px);
+}
+
+.workspace-nav-brand,
+.workspace-nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.workspace-nav-brand {
+  color: var(--foreground);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: 1.1rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-decoration: none;
+}
+
+.theme-icon-toggle {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface-raised);
+  color: var(--foreground);
+  cursor: pointer;
+}
+
+.theme-icon-toggle:hover {
+  background: var(--info-soft);
+}
+
+.theme-icon-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 :root[data-contrast="high"] body {
   background-image: none;
 }
@@ -86,6 +165,12 @@ body {
 :root[data-contrast="high"] .card,
 :root[data-contrast="high"] .badge {
   border-width: 2px;
+}
+
+.site-theme-control {
+  width: 132px;
+  flex: 0 0 auto;
+  cursor: pointer;
 }
 
 /* Every tap target is at least 44px tall. */
@@ -1058,6 +1143,106 @@ summary:focus-visible {
   color: #f0eef5;
 }
 
+.signin-role-picker {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.signin-role-picker button {
+  min-height: 40px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.signin-role-picker button.is-active {
+  border-color: var(--accent);
+  background: var(--info-soft);
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.signin-page {
+  color: var(--foreground);
+}
+
+.signin-page .signin-card {
+  align-items: stretch;
+  gap: 0;
+  margin-top: 26px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: clamp(20px, 4vw, 30px);
+  background: var(--surface);
+  box-shadow: 0 14px 40px rgb(0 0 0 / 8%);
+  text-align: left;
+}
+
+.signin-page .signin-content > h1 {
+  color: var(--foreground);
+}
+
+.signin-page .signin-description,
+.signin-page .signin-note {
+  color: var(--muted);
+}
+
+.signin-page .signin-role-picker {
+  margin-bottom: 8px;
+}
+
+.signin-page .signin-form {
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.signin-page .signin-form label {
+  color: var(--foreground);
+  font-size: 0.85rem;
+}
+
+.signin-page .signin-form .field {
+  min-height: 46px;
+  border-color: var(--border);
+  background: var(--background);
+  color: var(--foreground);
+}
+
+.signin-page .signin-submit {
+  min-height: 46px;
+  margin-top: 10px;
+}
+
+.signin-mode-link,
+.signin-demo-footer {
+  margin-top: 18px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+.signin-mode-link button,
+.signin-demo-footer button {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.signin-demo-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+
 .signin-error {
   width: 100%;
   margin: 0;
@@ -1228,5 +1413,222 @@ summary:focus-visible {
 @media (max-width: 600px) {
   .signin-content {
     min-height: calc(100dvh - 82px);
+  }
+}
+
+/* A single theme switch controls the full app, including the public and task views. */
+:root[data-theme="light"] .app-page .card {
+  background: linear-gradient(155deg, #ffffff, #f1f0f4 75%);
+}
+
+:root[data-theme="light"] .site-wordmark,
+:root[data-theme="light"] .public-home-brand,
+:root[data-theme="light"] .public-home-brand:hover,
+:root[data-theme="light"] .public-home-footer-brand,
+:root[data-theme="light"] .signin-brand {
+  color: var(--gold) !important;
+}
+
+:root[data-theme="light"] .public-home {
+  background: var(--background);
+}
+
+:root[data-theme="light"] .public-home-nav,
+:root[data-theme="light"] .public-how,
+:root[data-theme="light"] .public-home-footer,
+:root[data-theme="light"] .signin-header,
+:root[data-theme="light"] .signin-form-section.has-demo-profile {
+  border-color: var(--border);
+}
+
+:root[data-theme="light"] .public-home-nav-links > a,
+:root[data-theme="light"] .public-hero-description,
+:root[data-theme="light"] .public-proof-row,
+:root[data-theme="light"] .public-home-footer,
+:root[data-theme="light"] .signin-home-link,
+:root[data-theme="light"] .signin-description,
+:root[data-theme="light"] .signin-note,
+:root[data-theme="light"] .signin-status,
+:root[data-theme="light"] .signin-form-heading p {
+  color: var(--muted);
+}
+
+:root[data-theme="light"] .public-home-nav-links > a:hover,
+:root[data-theme="light"] .public-home-nav-links > .public-signin-link:hover,
+:root[data-theme="light"] .signin-home-link:hover {
+  color: var(--foreground) !important;
+}
+
+:root[data-theme="light"] .public-home-nav-links > .public-signin-link {
+  border-color: var(--border);
+  color: var(--foreground);
+}
+
+:root[data-theme="light"] .public-home .app-eyebrow,
+:root[data-theme="light"] .public-hero-copy h1,
+:root[data-theme="light"] .public-section-heading h2,
+:root[data-theme="light"] .public-feature-card h3,
+:root[data-theme="light"] .signin-content > h1,
+:root[data-theme="light"] .signin-form-heading h2,
+:root[data-theme="light"] .signin-form label,
+:root[data-theme="light"] .signin-demo-copy strong {
+  color: var(--foreground);
+}
+
+:root[data-theme="light"] .public-hero-copy h1 em {
+  color: var(--gold);
+}
+
+:root[data-theme="light"] .public-primary-action,
+:root[data-theme="light"] .signin-submit {
+  border-color: var(--brand);
+  background: var(--brand);
+  color: var(--brand-contrast);
+}
+
+:root[data-theme="light"] .public-primary-action:hover,
+:root[data-theme="light"] .signin-submit:hover {
+  background: #c6c0f3;
+  color: var(--brand-contrast) !important;
+}
+
+:root[data-theme="light"] .public-secondary-action {
+  color: var(--foreground);
+}
+
+:root[data-theme="light"] .public-secondary-action:hover {
+  border-color: var(--border);
+  color: var(--accent) !important;
+}
+
+:root[data-theme="light"] .public-hero-art {
+  border-color: var(--border);
+  background: radial-gradient(ellipse at 50% 44%, #fffdf9 0, #f0eef2 55%, #e8e6eb 100%);
+  box-shadow: 0 24px 60px rgb(42 35 20 / 10%);
+}
+
+:root[data-theme="light"] .public-art-caption {
+  border-color: var(--border);
+  background: rgb(255 255 255 / 92%);
+}
+
+:root[data-theme="light"] .public-art-caption p,
+:root[data-theme="light"] .public-art-caption span:last-child,
+:root[data-theme="light"] .public-feature-card p {
+  color: var(--muted);
+}
+
+:root[data-theme="light"] .public-feature-card {
+  border-color: var(--border);
+  background: linear-gradient(145deg, #ffffff, #f1f0f4 75%);
+}
+
+:root[data-theme="light"] .public-feature-number,
+:root[data-theme="light"] .public-home-footer > a {
+  color: var(--accent);
+}
+
+:root[data-theme="light"] .signin-page {
+  color: var(--foreground);
+}
+
+:root[data-theme="light"] .signin-card {
+  border-color: var(--border);
+  background: linear-gradient(145deg, #ffffff, #f0eff3 78%);
+  box-shadow: 0 20px 55px rgb(42 35 20 / 8%);
+}
+
+:root[data-theme="light"] .signin-mode-switch {
+  border-color: var(--border);
+  background: var(--surface-raised);
+}
+
+:root[data-theme="light"] .signin-mode-switch button {
+  color: var(--muted);
+}
+
+:root[data-theme="light"] .signin-mode-switch button.is-active {
+  background: #ffffff;
+  color: var(--foreground);
+  box-shadow: 0 1px 4px rgb(30 28 38 / 12%);
+}
+
+:root[data-theme="light"] .signin-demo-button {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--foreground);
+}
+
+:root[data-theme="light"] .signin-demo-button:hover {
+  border-color: #b8b2db;
+  background: #f7f6fc;
+}
+
+:root[data-theme="light"] .signin-avatar {
+  border-color: #c8c2e6;
+  background: #eeecf9;
+  color: var(--accent);
+}
+
+:root[data-theme="light"] .signin-demo-label,
+:root[data-theme="light"] .signin-profile-arrow {
+  color: var(--accent);
+}
+
+:root[data-theme="light"] .signin-form .field {
+  border-color: var(--border);
+  background: #ffffff;
+  color: var(--foreground);
+}
+
+:root[data-theme="light"] .signin-error {
+  border-color: #e7b6b9;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.signin-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.public-theme-select,
+.signin-theme-select {
+  width: 132px;
+  font-size: 0.75rem;
+}
+
+.site-theme-control {
+  width: 132px;
+}
+
+@media (max-width: 760px) {
+  .public-home-nav {
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: 12px 0;
+  }
+
+  .public-home-nav-links {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px 14px;
+  }
+
+  .public-theme-select {
+    width: 118px;
+  }
+
+  .signin-header-actions {
+    gap: 8px;
+  }
+
+  .signin-theme-select {
+    width: 118px;
+  }
+
+  .site-theme-control {
+    width: 118px;
   }
 }

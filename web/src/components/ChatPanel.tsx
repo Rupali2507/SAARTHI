@@ -19,6 +19,14 @@ const QUICK_REPLIES = [
   { label: "Go back", text: "go back" },
 ];
 
+function conversationalPrompt(instruction: string, language: string) {
+  const clean = instruction.replace(/^\s*\[\s*[xX]?\s*\]\s*/, "").trim();
+  if (!clean) return "";
+  if (language === "hi") return `आइए, इस चरण को साथ मिलकर पूरा करें। ${clean}`;
+  const first = clean.charAt(0).toLowerCase() + clean.slice(1);
+  return `Let’s work through this together. Please ${first}`;
+}
+
 function speakText(textToSpeak: string, lang: string) {
   if (!window.speechSynthesis) return;
   const utterance = new SpeechSynthesisUtterance(textToSpeak);
@@ -36,9 +44,9 @@ export function ChatPanel({
   onReply,
   onNext,
   card,
-  canUpload,
-  onUpload,
   onFlag,
+  completedSteps,
+  children,
 }: {
   sessionId: number;
   currentStepId: string;
@@ -48,20 +56,28 @@ export function ChatPanel({
   onReply: (reply: ChatReply) => void;
   onNext: () => void;
   card: React.ReactNode;
-  canUpload: boolean;
-  onUpload: () => void;
   onFlag?: () => void;
+  completedSteps: { id: string; instruction: string; skipped: boolean; reason: string | null }[];
+  children?: React.ReactNode;
 }) {
   const [speaking, setSpeaking] = useState(false);
   const history = useLoad<Message[]>(`/task-sessions/${sessionId}/messages?r=${refresh}`);
   const [text, setText, clearText] = useDraft(`saarthi.chat.${sessionId}`, "");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
-  const list = useRef<HTMLOListElement>(null);
+  const activeCard = useRef<HTMLDivElement>(null);
+  const previousStep = useRef(currentStepId);
   const lastAutoSpoken = useRef("");
   const messages = useMemo(() => history.data ?? [], [history.data]);
   const t = useText();
   const { language, readAloud } = useSettings();
+
+  useEffect(() => {
+    if (previousStep.current !== currentStepId) {
+      previousStep.current = currentStepId;
+      activeCard.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  }, [currentStepId]);
 
   // The server's read-back ends with these words. "Could not hear" keeps the question open.
   const asked = messages
@@ -77,18 +93,13 @@ export function ChatPanel({
     onReply(reply);
   }
 
-  // Keep the newest message in view without scrolling the whole page.
-  useEffect(() => {
-    if (list.current) list.current.scrollTop = list.current.scrollHeight;
-  }, [messages.length]);
-
   useEffect(() => {
     if (!readAloud || history.loading) return;
     const currentStepMessages = messages.filter(
       (item) => item.sender === "copilot" && item.step_id === currentStepId,
     );
     const latest = currentStepMessages.at(-1);
-    const textToSpeak = latest?.text ?? instruction;
+    const textToSpeak = latest?.text ?? (instruction ? conversationalPrompt(instruction, language) : undefined);
     if (!textToSpeak) return;
     const key = latest ? `message-${latest.id}` : `instruction-${currentStepId}`;
     if (lastAutoSpoken.current === key) return;
@@ -124,10 +135,8 @@ export function ChatPanel({
     <SaarthiOrb size="avatar" />
   );
 
-  return (
-    <section aria-label="Conversation" className="task-conversation space-y-4">
-      <ol ref={list} aria-live="polite" className="task-message-list max-h-[50dvh] space-y-4 overflow-y-auto">
-        {messages.map((item) =>
+  function renderMessage(item: Message) {
+    return (
           item.sender === "worker" ? (
             <li key={item.id} className="ml-auto w-fit max-w-[85%] rounded-2xl border border-border bg-info-soft p-3">
               <p className="font-mono text-xs text-muted">You</p>
@@ -136,40 +145,64 @@ export function ChatPanel({
           ) : (
             <li key={item.id} className="flex gap-3">
               {bot}
-              <div>
+              <div className="task-message-copy">
                 <p className="text-sm font-semibold">
                   SAARTHI{" "}
                   <button type="button" className="ml-2 text-xs text-muted" onClick={() => speak(item)}>
                     ↺ Replay
                   </button>
                 </p>
-                <p>{item.text}</p>
+                <p>{item.step_id === currentStepId && instruction && item.text.trim() === instruction.trim()
+                  ? conversationalPrompt(instruction, language)
+                  : item.text}</p>
               </div>
             </li>
-          ),
-        )}
+          )
+    );
+  }
+
+  return (
+    <section aria-label="Conversation" className="task-conversation">
+      <div className="task-chat-scroll">
+      <ol aria-live="polite" className="task-message-list space-y-4">
+        {completedSteps.map((step) => {
+          const related = messages.filter((item) => item.step_id === step.id);
+          return (
+            <li key={step.id} className="task-history-step">
+              <ol className="task-history-messages space-y-4">
+                {related.filter((item) => item.sender !== "worker").map(renderMessage)}
+              </ol>
+              <div className="task-completed-card">
+                <p className="task-completed-label">
+                  <span aria-hidden="true">{step.skipped ? "–" : "✓"}</span>
+                  {step.skipped ? "Skipped with reason" : "Completed"}
+                </p>
+                <p>{step.instruction.replace(/^\s*\[\s*[xX]?\s*\]\s*/, "")}</p>
+                {step.reason && <p className="text-muted">Reason: {step.reason}</p>}
+                {related.filter((item) => item.sender === "worker").map((item) => (
+                  <p key={item.id} className="task-recorded-response"><strong>Your response:</strong> {item.text}</p>
+                ))}
+              </div>
+            </li>
+          );
+        })}
+        {messages.filter((item) => !item.step_id || item.step_id === currentStepId).map(renderMessage)}
         {!history.loading && instruction && !hasCurrentStepMessage && (
           <li className="flex gap-3">
             {bot}
-            <div>
+            <div className="task-message-copy">
               <p className="text-sm font-semibold">SAARTHI</p>
-              <p>{instruction}</p>
+              <p>{conversationalPrompt(instruction, language)}</p>
             </div>
           </li>
         )}
       </ol>
 
-      <div className="task-step-prompt sm:pl-11">{card}</div>
-
-      {(error || history.error) && (
-        <p role="alert" className="rounded-lg bg-danger-soft p-3 text-danger">
-          {error || history.error}
-        </p>
-      )}
-
+      <div ref={activeCard} className="task-step-prompt sm:pl-11">
+        <div className="task-action-card">
+          {card}
       {!closed && (
-        <div className="task-composer sticky bottom-0 space-y-2 bg-background pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          <div className="task-quick-actions flex gap-2 overflow-x-auto">
+        <div className="task-quick-actions flex flex-wrap gap-2">
             {confirming && (
               <>
                 <button type="button" className="btn btn-primary shrink-0 text-sm" disabled={sending} onClick={() => send("yes", false)}>
@@ -198,17 +231,24 @@ export function ChatPanel({
               </button>
             )}
           </div>
+      )}
 
-          <div className="task-input-modes flex gap-2" role="group" aria-label="Input mode">
-            {[false, true].map((voice) => (
-              <button key={String(voice)} type="button" aria-pressed={speaking === voice} className={`btn text-sm ${speaking === voice ? "btn-primary" : ""}`} onClick={() => setSpeaking(voice)}>
-                {voice ? "🎤 Speak" : "⌨ Type"}
-              </button>
-            ))}
-          </div>
+          {!closed && onFlag && <button type="button" className="btn" onClick={onFlag}>⚑ {t("Something is wrong")}</button>}
+        </div>
+      </div>
 
+
+      {(error || history.error) && (
+        <p role="alert" className="rounded-lg bg-danger-soft p-3 text-danger">
+          {error || history.error}
+        </p>
+      )}
+      {children}
+      </div>
+
+      {!closed && (
+        <div className="task-composer sticky bottom-0 space-y-2 bg-background pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           {speaking && <VoicePanel sessionId={sessionId} onReply={received} onNext={onNext} />}
-
           <form
             className="task-input-form flex items-center gap-2 rounded-full border border-border bg-surface p-1"
             onSubmit={(event) => {
@@ -216,11 +256,6 @@ export function ChatPanel({
               send(text, true);
             }}
           >
-            {canUpload && (
-              <button type="button" className="btn" aria-label="Add photo" onClick={onUpload}>
-                +
-              </button>
-            )}
             <input
               id="chat-input"
               aria-label="Your reply"
@@ -230,25 +265,20 @@ export function ChatPanel({
               value={text}
               onChange={(event) => setText(event.target.value)}
             />
+            <button type="button" className="btn" aria-label={speaking ? "Close voice input" : "Open voice input"} aria-pressed={speaking} onClick={() => setSpeaking(!speaking)}>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+                <rect x="9" y="2" width="6" height="13" rx="3" />
+                <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8" />
+              </svg>
+            </button>
             <button type="submit" className="btn btn-primary" aria-label={t("Send")} disabled={sending || !text.trim()}>
               ↑
             </button>
           </form>
 
-          <div className="task-composer-tools flex flex-wrap justify-center gap-4 text-sm text-muted">
-            {canUpload && (
-              <button type="button" className="tap" onClick={onUpload}>
-                📷 Upload photo
-              </button>
-            )}
-            {onFlag && (
-              <button type="button" className="tap" onClick={onFlag}>
-                ⚑ {t("Something is wrong")}
-              </button>
-            )}
-          </div>
         </div>
       )}
     </section>
   );
 }
+

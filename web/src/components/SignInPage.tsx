@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { BrandMark } from "@/components/BrandMark";
+import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { api, type AuthUser } from "@/lib/api";
 
 type Mode = "signin" | "create";
@@ -11,6 +12,7 @@ type Mode = "signin" | "create";
 export function SignInPage() {
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("signin");
+  const [role, setRole] = useState<"worker" | "reviewer">("worker");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -67,38 +69,34 @@ export function SignInPage() {
           <BrandMark className="signin-brand-mark" width={54} height={42} />
           <span>SAARTHI</span>
         </Link>
-        <Link href="/home" className="signin-home-link">Back to home</Link>
+        <div className="signin-header-actions">
+          <ThemeSwitcher />
+          <Link href="/home" className="signin-home-link">Back to home</Link>
+        </div>
       </header>
 
       <section className="signin-content" aria-labelledby="signin-title">
-        <p className="app-eyebrow">WELCOME TO SAARTHI</p>
         <h1 id="signin-title">{mode === "signin" ? "Sign in" : "Create account"}</h1>
         <p className="signin-description">
-          {mode === "signin" ? "Continue to your field workspace." : "Create your worker account to start a task."}
+          {mode === "signin" ? "Continue to your workspace." : "Choose your role to get started."}
         </p>
 
         <div className="signin-card">
-          <div className="signin-mode-switch" role="group" aria-label="Account action">
-            <button type="button" className={mode === "signin" ? "is-active" : ""} onClick={() => { setMode("signin"); setError(""); }}>
-              Sign in
-            </button>
-            <button type="button" className={mode === "create" ? "is-active" : ""} onClick={() => { setMode("create"); setError(""); }}>
-              Create account
-            </button>
-          </div>
-
-          {mode === "signin" && (
-            <button type="button" className="signin-demo-button" onClick={useDemo} disabled={busy}>
-              <span className="signin-avatar" aria-hidden="true">D</span>
-              <span className="signin-demo-copy">
-                <span className="signin-demo-label">DEMO</span>
-                <strong>Continue with demo account</strong>
-              </span>
-              <span className="signin-profile-arrow" aria-hidden="true">→</span>
-            </button>
+          {mode === "create" && (
+            <div className="signin-role-picker" role="group" aria-label="Workspace role">
+              {(["worker", "reviewer"] as const).map((option) => (
+                <button key={option} type="button" aria-pressed={role === option}
+                  className={role === option ? "is-active" : ""}
+                  onClick={() => { setRole(option); setError(""); }}>
+                  {option === "worker" ? "User" : "Reviewer"}
+                </button>
+              ))}
+            </div>
           )}
 
-          <form onSubmit={mode === "signin" ? signIn : createAccount} className="signin-form">
+          {mode === "create" && role === "reviewer" ? (
+            <p className="signin-note" role="status">Reviewer accounts are provisioned by an administrator. Contact your administrator to create yours.</p>
+          ) : <form onSubmit={mode === "signin" ? signIn : createAccount} className="signin-form">
             {mode === "create" && (
               <>
                 <label htmlFor="signin-name">Name</label>
@@ -142,10 +140,22 @@ export function SignInPage() {
               {busy ? "Please wait…" : mode === "signin" ? "Sign in" : "Create account"}
               <span aria-hidden="true">→</span>
             </button>
-          </form>
-          <p className="signin-note">
-            {mode === "signin" ? "Reviewer accounts are provisioned by an administrator." : "Use at least 10 characters for your password."}
-          </p>
+          </form>}
+          <div className="signin-mode-link">
+            {mode === "signin" ? "New to SAARTHI? " : "Already have an account? "}
+            <button type="button" onClick={() => { setMode(mode === "signin" ? "create" : "signin"); setError(""); }}>
+              {mode === "signin" ? "Create account" : "Sign in"}
+            </button>
+          </div>
+          {mode === "create" && role === "worker" && <p className="signin-note">
+            Use at least 10 characters for your password.
+          </p>}
+          {mode === "signin" && (
+            <div className="signin-demo-footer">
+              <span>Just exploring?</span>
+              <button type="button" onClick={useDemo} disabled={busy}>Continue with demo →</button>
+            </div>
+          )}
         </div>
       </section>
     </main>

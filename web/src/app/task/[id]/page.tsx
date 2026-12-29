@@ -57,21 +57,19 @@ function TaskScreen() {
   }
 
   const isReviewer = account.data?.role === "reviewer";
-  const canStartFromUpload = !isReviewer && (data?.status === "created" || data?.status === "submitted");
+  const canStartFromUpload = !isReviewer && data?.status === "created";
   if (
     canStartFromUpload &&
-    !currentPack?.pack_id.startsWith("uploaded_") &&
-    searchParams.get("view") !== "1"
+    searchParams.get("upload") === "1"
   ) {
     return (
       <TaskListStart
         sessionId={data.id}
         workerName={workerName}
-        existingTaskHref={data.status === "submitted" ? `/task/${data.id}?view=1` : undefined}
         onUploaded={(uploaded) => {
           packs.reload();
           if (uploaded.id === data.id) session.reload();
-          else router.replace(`/task/${uploaded.id}`);
+          router.replace(`/task/${uploaded.id}`);
         }}
       />
     );

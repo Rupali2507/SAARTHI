@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 
 export type Settings = {
   language: "auto" | "en" | "hi";
+  theme: "system" | "light" | "dark";
   largeText: boolean;
   readAloud: boolean;
   readAloudExplicit: boolean;
@@ -12,7 +13,14 @@ export type Settings = {
 };
 
 const KEY = "saarthi.settings";
-const DEFAULTS: Settings = { language: "auto", largeText: false, readAloud: true, readAloudExplicit: false, highContrast: false };
+const DEFAULTS: Settings = {
+  language: "auto",
+  theme: "system",
+  largeText: false,
+  readAloud: true,
+  readAloudExplicit: false,
+  highContrast: false,
+};
 
 let cachedText: string | null = null;
 let cachedValue: Settings = DEFAULTS;
@@ -38,6 +46,10 @@ function getSnapshot(): Settings {
         cachedValue = {
           ...DEFAULTS,
           language: saved.language ?? DEFAULTS.language,
+          theme:
+            saved.theme === "light" || saved.theme === "dark" || saved.theme === "system"
+              ? saved.theme
+              : DEFAULTS.theme,
           largeText: saved.largeText ?? DEFAULTS.largeText,
           highContrast: saved.highContrast ?? DEFAULTS.highContrast,
           // Prior versions stored false as the default. Treat that as automatic audio,
