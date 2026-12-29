@@ -69,7 +69,8 @@ api.zip
 packs.zip
 *.db.bak
 
-scripts
+scripts/*
+!scripts/eval_extraction.py
 *.wav
 *.mp4
 voice_test_recordings
