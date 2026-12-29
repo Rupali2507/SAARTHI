@@ -1,42 +1,55 @@
 "use client";
 
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+
 import { BrandMark } from "@/components/BrandMark";
 import { ThemeSwitcher } from "@/components/ThemeSwitcher";
 import { api, type AuthUser } from "@/lib/api";
 import { updateSettings, useSettings } from "@/lib/settings";
 import { useLoad } from "@/lib/use-load";
 
-export function Header() {
+function HeaderContent() {
   const settings = useSettings();
   const router = useRouter();
   const pathname = usePathname();
-  const account = useLoad<AuthUser>(
-    pathname === "/" || pathname === "/home" || pathname === "/login" ? null : "/auth/me",
-  );
-  const [signingOut, setSigningOut] = useState(false);
-  useEffect(() => {
-    if (pathname === "/" || pathname === "/home" || pathname === "/login") return;
-    const onAuthRequired = () => router.replace("/login");
-    window.addEventListener("saarthi:auth-required", onAuthRequired);
-    return () => window.removeEventListener("saarthi:auth-required", onAuthRequired);
-  }, [pathname, router]);
 
-  if (pathname === "/" || pathname === "/home" || pathname === "/login") return null;
+  const isPublicPage =
+    pathname === "/" || pathname === "/home" || pathname === "/login";
+
+  const account = useLoad<AuthUser>(isPublicPage ? null : "/auth/me");
+
+  const [signingOut, setSigningOut] = useState(false);
+
+  useEffect(() => {
+    if (isPublicPage) return;
+
+    const onAuthRequired = () => router.replace("/login");
+
+    window.addEventListener("saarthi:auth-required", onAuthRequired);
+
+    return () => {
+      window.removeEventListener("saarthi:auth-required", onAuthRequired);
+    };
+  }, [isPublicPage, router]);
+
+  if (isPublicPage) return null;
 
   async function signOut() {
     setSigningOut(true);
+
     try {
       await api.post("/auth/logout");
     } catch {
       // Local sign-out still navigates away if the API is unavailable.
     }
+
     router.replace("/login");
   }
 
   if (!account.data) return null;
+
   const home = account.data.role === "worker" ? "/workspace" : "/reviewer";
 
   if (pathname === "/workspace") {
@@ -47,9 +60,16 @@ export function Header() {
             <BrandMark width={44} height={34} />
             <span>SAARTHI</span>
           </Link>
+
           <div className="workspace-nav-actions">
             <ThemeSwitcher />
-            <button type="button" className="btn" onClick={signOut} disabled={signingOut}>
+
+            <button
+              type="button"
+              className="btn"
+              onClick={signOut}
+              disabled={signingOut}
+            >
               {signingOut ? "Logging out…" : "Log out"}
             </button>
           </div>
@@ -61,11 +81,18 @@ export function Header() {
   return (
     <header className="site-header sticky top-0 z-10 border-b border-border">
       <div className="site-header-inner flex flex-wrap items-center justify-between gap-2">
-        <Link href={home} className="site-brand tap flex items-center text-lg font-bold">
+        <Link
+          href={home}
+          className="site-brand tap flex items-center text-lg font-bold"
+        >
           <BrandMark className="site-brand-mark mr-2" />
+
           <span className="leading-tight text-foreground">
             <span className="site-wordmark">SAARTHI</span>
-            <span className="block text-xs font-medium text-muted">{account.data.role === "worker" ? "Field Worker" : "Reviewer"}</span>
+
+            <span className="block text-xs font-medium text-muted">
+              {account.data.role === "worker" ? "Field Worker" : "Reviewer"}
+            </span>
           </span>
         </Link>
 
@@ -73,11 +100,16 @@ export function Header() {
           <label className="sr-only" htmlFor="language">
             Language
           </label>
+
           <select
             id="language"
             className="site-control field !w-auto !min-h-[44px]"
             value={settings.language}
-            onChange={(event) => updateSettings({ language: event.target.value as "auto" | "en" | "hi" })}
+            onChange={(event) =>
+              updateSettings({
+                language: event.target.value as "auto" | "en" | "hi",
+              })
+            }
           >
             <option value="auto">Auto</option>
             <option value="en">English</option>
@@ -99,15 +131,31 @@ export function Header() {
             type="button"
             className="site-control btn"
             aria-pressed={settings.highContrast}
-            onClick={() => updateSettings({ highContrast: !settings.highContrast })}
+            onClick={() =>
+              updateSettings({ highContrast: !settings.highContrast })
+            }
           >
             Contrast
           </button>
-          <button type="button" className="site-control btn" onClick={signOut} disabled={signingOut}>
+
+          <button
+            type="button"
+            className="site-control btn"
+            onClick={signOut}
+            disabled={signingOut}
+          >
             {signingOut ? "Signing out…" : "Sign out"}
           </button>
         </div>
       </div>
     </header>
+  );
+}
+
+export function Header() {
+  return (
+    <Suspense fallback={null}>
+      <HeaderContent />
+    </Suspense>
   );
 }
