@@ -1,30 +1,25 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, friendlyError } from "@/lib/api";
+import { api, friendlyError, type FieldRead, type StepStatus } from "@/lib/api";
+import type { Item } from "@/components/EvidenceViewer";
+import { ChatStepRecords, chatTime } from "@/components/ChatStepRecords";
+import { EvidenceGallery } from "@/components/EvidenceGallery";
 import type { ChatReply, Message } from "@/lib/phase2-types";
 import { VoicePanel } from "@/components/VoicePanel";
 import { SaarthiOrb } from "@/components/SaarthiOrb";
 import { useSettings } from "@/lib/settings";
-import { useText } from "@/lib/text";
+
 import { useDraft } from "@/lib/use-draft";
 import { useLoad } from "@/lib/use-load";
 
-// These phrases match the server's intent rules, so each button does exactly one thing.
-const QUICK_REPLIES = [
-  { label: "Repeat", text: "repeat" },
-  { label: "What is needed?", text: "what is needed" },
-  { label: "I don't know", text: "I don't know" },
-  { label: "That was wrong", text: "that was wrong" },
-  { label: "Go back", text: "go back" },
-];
-
+// The friendly opening is said once, at the first step. After that the steps speak for themselves.
 function conversationalPrompt(instruction: string, language: string) {
   const clean = instruction.replace(/^\s*\[\s*[xX]?\s*\]\s*/, "").trim();
   if (!clean) return "";
-  if (language === "hi") return `आइए, इस चरण को साथ मिलकर पूरा करें। ${clean}`;
+  if (language === "hi") return `${clean} पूरा होने पर बताएं कि आपने क्या किया या क्या देखा।`;
   const first = clean.charAt(0).toLowerCase() + clean.slice(1);
-  return `Let’s work through this together. Please ${first}`;
+  return `Please ${first} Tell me what you did or what you observed when you’re ready.`;
 }
 
 function pickVoice(lang: string) {
@@ -61,58 +56,61 @@ function speakText(textToSpeak: string, lang: string) {
 export function ChatPanel({
   sessionId,
   currentStepId,
+  steps,
+  evidence,
+  fields,
+  onRecordsChanged,
   closed,
   instruction,
   refresh,
   onReply,
-  onNext,
-  card,
-  onFlag,
-  completedSteps,
-  children,
+  capture,
+  finish,
 }: {
   sessionId: number;
   currentStepId: string;
+  steps: StepStatus[];
+  evidence: Item[];
+  fields: FieldRead[];
+  onRecordsChanged: () => void;
   closed: boolean;
   instruction?: string;
   refresh: number;
   onReply: (reply: ChatReply) => void;
-  onNext: () => void;
-  card: React.ReactNode;
-  onFlag?: () => void;
-  completedSteps: { id: string; instruction: string; skipped: boolean; reason: string | null }[];
-  children?: React.ReactNode;
+  capture?: React.ReactNode;
+  finish?: React.ReactNode;
 }) {
   const [speaking, setSpeaking] = useState(false);
   const history = useLoad<Message[]>(`/task-sessions/${sessionId}/messages?r=${refresh}`);
   const [text, setText, clearText] = useDraft(`saarthi.chat.${sessionId}`, "");
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
-  const activeCard = useRef<HTMLDivElement>(null);
-  const previousStep = useRef(currentStepId);
+  const [recentMessages, setRecentMessages] = useState<Message[]>([]);
+  const [pendingReply, setPendingReply] = useState<{ text: string; time: string } | null>(null);
+  const scrollArea = useRef<HTMLDivElement>(null);
+  const wasAtBottom = useRef(true);
   const lastAutoSpoken = useRef("");
-  const messages = useMemo(() => history.data ?? [], [history.data]);
-  const t = useText();
+  const messages = useMemo(() => {
+    const byId = new Map((history.data ?? []).map((item) => [item.id, item]));
+    recentMessages.forEach((item) => {
+      if (!byId.has(item.id)) byId.set(item.id, item);
+    });
+    return [...byId.values()].sort((a, b) => a.id - b.id);
+  }, [history.data, recentMessages]);
+
   const { language, readAloud } = useSettings();
-
   useEffect(() => {
-    if (previousStep.current !== currentStepId) {
-      previousStep.current = currentStepId;
-      activeCard.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    }
-  }, [currentStepId]);
-
-  // The server's read-back ends with these words. "Could not hear" keeps the question open.
-  const asked = messages
-    .filter((m) => m.sender === "copilot" && !/could not hear|साफ़ नहीं सुन/.test(m.text))
-    .at(-1)?.text;
-  const confirming = !!asked && /Say yes or no\.$|हाँ या नहीं बोलें।$/.test(asked);
+    const area = scrollArea.current;
+    if (area && wasAtBottom.current) area.scrollTop = area.scrollHeight;
+  }, [messages.length, pendingReply, currentStepId, evidence.length, fields]);
 
   function speak(message: Message) {
     speakText(message.text, message.lang);
   }
 
   function received(reply: ChatReply) {
+    setRecentMessages((old) => [...old, reply.worker_message, reply.copilot_message]);
+    setPendingReply(null);
     onReply(reply);
   }
 
@@ -130,14 +128,11 @@ export function ChatPanel({
     speakText(textToSpeak, latest?.lang ?? language);
   }, [currentStepId, history.loading, instruction, language, messages, readAloud]);
 
-  const hasCurrentStepMessage = messages.some(
-    (item) => item.sender === "copilot" && item.step_id === currentStepId,
-  );
-
   async function send(value: string, typed: boolean) {
     if (!value.trim() || sending) return;
     setSending(true);
     setError("");
+    setPendingReply({ text: value.trim(), time: new Date().toISOString() });
     try {
       const reply = await api.post<ChatReply>(`/task-sessions/${sessionId}/messages`, {
         text: value.trim(),
@@ -149,6 +144,7 @@ export function ChatPanel({
       }
       received(reply);
     } catch (problem) {
+      setPendingReply(null);
       setError(friendlyError(problem)); // the typed text stays, so nothing is lost
     }
     setSending(false);
@@ -158,120 +154,107 @@ export function ChatPanel({
     <SaarthiOrb size="avatar" />
   );
 
-  function renderMessage(item: Message) {
-    return (
-          item.sender === "worker" ? (
-            <li key={item.id} className="ml-auto w-fit max-w-[85%] rounded-2xl border border-border bg-info-soft p-3">
-              <p className="font-mono text-xs text-muted">You</p>
-              {item.text}
-            </li>
-          ) : (
-            <li key={item.id} className="flex gap-3">
-              {bot}
-              <div className="task-message-copy">
-                <p className="text-sm font-semibold">
-                  SAARTHI{" "}
-                  <button type="button" className="ml-2 text-xs text-muted" onClick={() => speak(item)}>
-                    ↺ Replay
-                  </button>
-                </p>
-                <p>{item.step_id === currentStepId && instruction && item.text.trim() === instruction.trim()
-                  ? conversationalPrompt(instruction, language)
-                  : item.text}</p>
-              </div>
-            </li>
-          )
-    );
+  function messageTime(value: string) {
+    const date = new Date(/[zZ]|[+-]\d\d:\d\d$/.test(value) ? value : `${value}Z`);
+    return Number.isNaN(date.getTime()) ? "" : date.toLocaleString(undefined, {
+      month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+    });
+  }
+
+  function displayText(item: Message) {
+    if (item.sender !== "copilot" || item.step_id !== currentStepId || !instruction) return item.text;
+    const text = item.text.trim();
+    const prompt = instruction.trim();
+    if (!prompt || !text.endsWith(prompt)) return item.text;
+    return text.slice(0, -prompt.length) + conversationalPrompt(prompt, language);
   }
 
   return (
     <section aria-label="Conversation" className="task-conversation">
-      <div className="task-chat-scroll">
-      <ol aria-live="polite" className="task-message-list space-y-4">
-        {completedSteps.map((step) => {
-          const related = messages.filter((item) => item.step_id === step.id);
-          return (
-            <li key={step.id} className="task-history-step">
-              <ol className="task-history-messages space-y-4">
-                {related.filter((item) => item.sender !== "worker").map(renderMessage)}
-              </ol>
-              <div className="task-completed-card">
-                <p className="task-completed-label">
-                  <span aria-hidden="true">{step.skipped ? "–" : "✓"}</span>
-                  {step.skipped ? "Skipped with reason" : "Completed"}
-                </p>
-                <p>{step.instruction.replace(/^\s*\[\s*[xX]?\s*\]\s*/, "")}</p>
-                {step.reason && <p className="text-muted">Reason: {step.reason}</p>}
-                {related.filter((item) => item.sender === "worker").map((item) => (
-                  <p key={item.id} className="task-recorded-response"><strong>Your response:</strong> {item.text}</p>
-                ))}
-              </div>
+      <div ref={scrollArea} className="task-chat-scroll" onScroll={(event) => {
+        const area = event.currentTarget;
+        wasAtBottom.current = area.scrollHeight - area.scrollTop - area.clientHeight < 60;
+      }}>
+        <ol aria-live="polite" className="task-message-list space-y-4">
+          {messages.filter((item) => !item.step_id || !steps.some((step) => step.step_id === item.step_id)).map((item) => (
+            <li key={item.id} className="task-message-copy">
+              <p className="task-message-heading"><strong>{item.sender === "worker" ? "You" : "SAARTHI"}</strong>
+                <time dateTime={item.created_at}>{messageTime(item.created_at)}</time></p>
+              <p>{item.text}</p>
             </li>
-          );
-        })}
-        {messages.filter((item) => !item.step_id || item.step_id === currentStepId).map(renderMessage)}
-        {!history.loading && instruction && !hasCurrentStepMessage && (
-          <li className="flex gap-3">
-            {bot}
-            <div className="task-message-copy">
-              <p className="text-sm font-semibold">SAARTHI</p>
-              <p>{conversationalPrompt(instruction, language)}</p>
-            </div>
-          </li>
+          ))}
+          {steps.map((step, index) => {
+            const related = messages.filter((item) => item.step_id === step.step_id);
+            const hasFiles = evidence.some((item) => item.step_id === step.step_id);
+            const hasValues = fields.some((field) => step.field_ids?.includes(field.field_id) && field.value !== null);
+            const current = step.step_id === currentStepId;
+            if (!current && !related.length && !hasFiles && !hasValues &&
+                step.state !== "captured" && step.state !== "skipped_with_reason") return null;
+            const title = language === "hi" ? step.instruction_hi || step.instruction : step.instruction;
+            return (
+              <li key={step.step_id} className="chat-step-group">
+                <div className="chat-step-heading">
+                  <div className="task-message-heading">
+                    <strong>Step {index + 1}</strong>
+                    <time dateTime={step.updated_at}>Updated {chatTime(step.updated_at)}</time>
+                  </div>
+                  <p>{title.replace(/^\s*\[\s*[xX]?\s*\]\s*/, "")}</p>
+                  {step.state === "captured" && <span className="text-xs text-ok">✓ Completed</span>}
+                  {step.state === "skipped_with_reason" && <span className="text-xs text-muted">Skipped · {step.reason}</span>}
+                </div>
+                <ol className="task-step-messages space-y-3">
+                  {related.map((item) => (
+                    <li key={item.id} className={item.sender === "worker" ? "task-worker-message" : "flex gap-3"}>
+                      {item.sender !== "worker" && bot}
+                      <div className="task-message-copy">
+                        <p className="task-message-heading">
+                          <strong>{item.sender === "worker" ? "You" : "SAARTHI"}</strong>
+                          <time dateTime={item.created_at}>{messageTime(item.created_at)}</time>
+                          {item.sender === "copilot" && <button type="button" onClick={() => speak(item)}>↺ Replay</button>}
+                        </p>
+                        <p>{displayText(item)}</p>
+                      </div>
+                    </li>
+                  ))}
+                  {current && pendingReply && (
+                    <li className="task-worker-message">
+                      <div className="task-message-copy">
+                        <p className="task-message-heading"><strong>You</strong>
+                          <time dateTime={pendingReply.time}>{chatTime(pendingReply.time)}</time></p>
+                        <p>{pendingReply.text}</p>
+                        <span className="text-xs text-muted">Sending…</span>
+                      </div>
+                    </li>
+                  )}
+                  {current && !closed && instruction && !history.loading &&
+                    !related.some((item) => item.sender === "copilot") && (
+                    <li className="flex gap-3">
+                      {bot}
+                      <div className="task-message-copy">
+                        <p className="task-message-heading"><strong>SAARTHI</strong>
+                          <time dateTime={step.updated_at}>Step updated {chatTime(step.updated_at)}</time></p>
+                        <p>{conversationalPrompt(instruction, language)}</p>
+                      </div>
+                    </li>
+                  )}
+                </ol>
+                <ChatStepRecords sessionId={sessionId} step={step} files={evidence} fields={fields}
+                  editable={current && !closed} onChanged={onRecordsChanged} />
+                {current && capture}
+              </li>
+            );
+          })}
+
+        </ol>
+        {finish}
+        {(error || history.error) && (
+          <p role="alert" className="rounded-lg bg-danger-soft p-3 text-danger">{error || history.error}</p>
         )}
-      </ol>
-
-      <div ref={activeCard} className="task-step-prompt sm:pl-11">
-        <div className="task-action-card">
-          {card}
-      {!closed && (
-        <div className="task-quick-actions flex flex-wrap gap-2">
-            {confirming && (
-              <>
-                <button type="button" className="btn btn-primary shrink-0 text-sm" disabled={sending} onClick={() => send("yes", false)}>
-                  {t("Yes, correct")}
-                </button>
-                <button type="button" className="btn shrink-0 text-sm" disabled={sending} onClick={() => send("no", false)}>
-                  {t("No")}
-                </button>
-              </>
-            )}
-            {QUICK_REPLIES.map((quick) => (
-              <button key={quick.text} type="button" className="btn shrink-0 text-sm" disabled={sending} onClick={() => send(quick.text, false)}>
-                {t(quick.label)}
-              </button>
-            ))}
-            {messages.some((m) => m.sender === "worker") && (
-              <button
-                type="button"
-                className="btn shrink-0 text-sm"
-                onClick={() => {
-                  setSpeaking(false);
-                  setText(messages.filter((m) => m.sender === "worker").at(-1)?.text ?? "");
-                }}
-              >
-                Edit what I said
-              </button>
-            )}
-          </div>
-      )}
-
-          {!closed && onFlag && <button type="button" className="btn" onClick={onFlag}>⚑ {t("Something is wrong")}</button>}
-        </div>
-      </div>
-
-
-      {(error || history.error) && (
-        <p role="alert" className="rounded-lg bg-danger-soft p-3 text-danger">
-          {error || history.error}
-        </p>
-      )}
-      {children}
       </div>
 
       {!closed && (
         <div className="task-composer sticky bottom-0 space-y-2 bg-background pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          {speaking && <VoicePanel sessionId={sessionId} onReply={received} onNext={onNext} />}
+          {speaking && <VoicePanel sessionId={sessionId} stepId={currentStepId} onReply={received} />}
           <form
             className="task-input-form flex items-center gap-2 rounded-full border border-border bg-surface p-1"
             onSubmit={(event) => {
@@ -294,13 +277,20 @@ export function ChatPanel({
                 <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8" />
               </svg>
             </button>
-            <button type="submit" className="btn btn-primary" aria-label={t("Send")} disabled={sending || !text.trim()}>
+            <button type="submit" className="btn btn-primary" aria-label="Send" disabled={sending || !text.trim()}>
               ↑
             </button>
           </form>
 
         </div>
       )}
+      <details className="task-evidence-drawer">
+        <summary>Evidence · {evidence.length} records</summary>
+        <div className="task-evidence-drawer-content">
+          <EvidenceGallery sessionId={sessionId} stepId={currentStepId} items={evidence}
+            allSteps closed readOnly refresh={refresh} onChanged={onRecordsChanged} />
+        </div>
+      </details>
     </section>
   );
 }

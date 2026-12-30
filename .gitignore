@@ -79,4 +79,5 @@ testclips/*.m4a
 testclips/.cache/
 testclips/.wav/
 uploads/
-*.zip.env.server
+*.zip
+.env.server

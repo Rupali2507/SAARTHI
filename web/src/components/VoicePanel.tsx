@@ -8,12 +8,12 @@ import { useSettings } from "@/lib/settings";
 /** Record, play back, send. The server decides whether the recording is clear enough. */
 export function VoicePanel({
   sessionId,
+  stepId,
   onReply,
-  onNext,
 }: {
   sessionId: number;
+  stepId?: string;
   onReply: (reply: ChatReply) => void;
-  onNext: () => void;
 }) {
   const { language } = useSettings();
   const [recording, setRecording] = useState(false);
@@ -42,6 +42,7 @@ export function VoicePanel({
     try {
       const form = new FormData();
       form.append("file", blob, "note");
+      if (stepId) form.append("step_id", stepId);
       const response = await fetch(`${API_URL}/task-sessions/${sessionId}/evidence/upload`, {
         method: "POST",
         credentials: "include",
@@ -52,17 +53,6 @@ export function VoicePanel({
         throw new Error(detail?.message ?? "Upload failed. Please type your answer.");
       }
       const evidence = (await response.json()) as Evidence;
-      // "Next" only moves the screen, so it never reaches the chat as an answer.
-      const heard = await api.post<{ transcript: { text: string; quality?: { passed: boolean } } | null }>(
-        `/task-sessions/${sessionId}/transcribe`,
-        { evidence_id: evidence.id, lang: language },
-      );
-      const words = heard.transcript?.text.toLowerCase().replace(/[.,!?।]/g, "").trim() ?? "";
-      if (heard.transcript?.quality?.passed && /^(next|next step|aage|agla|आगे|अगला)$/.test(words)) {
-        onNext();
-        setBusy(false);
-        return;
-      }
       onReply(
         await api.post<ChatReply>(`/task-sessions/${sessionId}/messages/voice`, {
           evidence_id: evidence.id,

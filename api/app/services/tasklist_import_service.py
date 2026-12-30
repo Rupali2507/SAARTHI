@@ -13,7 +13,7 @@ from sqlmodel import Session, select
 
 from api.app.models import Evidence, Message, Observation, StepStatus, TaskSession
 from api.app.schemas.task_pack import PhotoRequirement, TaskPackSchema, TaskStep
-from api.app.services import ocr_service
+from api.app.services import ocr_service,tasklist_llm
 from api.app.services.step_rules import MoveError
 from api.app.services.task_pack_service import register_task_pack
 from api.app.services.task_session_service import (
@@ -228,7 +228,11 @@ def replace_created_session_tasklist(
     )
 
     title = Path(filename or "Uploaded task list").name
-    definition = parse_tasklist(_uploaded_text(filename, content_type, data), title)
+    text = _uploaded_text(filename, content_type, data)
+    # A model reads any layout or language. The plain rules are the safe fallback.
+    definition = tasklist_llm.understand(text, title, session_id, db)
+    read_by = "model" if definition else "rules"
+    definition = definition or parse_tasklist(text, title)
     saved_pack = register_task_pack(definition, db)
 
     if untouched:
@@ -259,7 +263,7 @@ def replace_created_session_tasklist(
         db,
         target_session_id,
         "tasklist_uploaded",
-        f"Loaded {definition.title} with {len(definition.steps)} ordered steps",
+        f"Loaded {definition.title} with {len(definition.steps)} ordered steps (read by {read_by})",
         actor=f"worker:{task_session.worker_id}",
     )
     db.commit()

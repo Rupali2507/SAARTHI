@@ -14,6 +14,7 @@ export function EvidenceGallery({
   onChanged,
   items,
   readOnly = false,
+  allSteps = false,
 }: {
   sessionId: number;
   stepId: string;
@@ -22,6 +23,7 @@ export function EvidenceGallery({
   onChanged: () => void;
   items?: Item[];
   readOnly?: boolean;
+  allSteps?: boolean;
 }) {
   const [version, setVersion] = useState(0);
   const [openId, setOpenId] = useState<number | null>(null);
@@ -29,9 +31,9 @@ export function EvidenceGallery({
   const [notice, setNotice] = useState("");
   const list = useLoad<Item[]>(items ? null : `/task-sessions/${sessionId}/evidence?r=${refresh}.${version}`);
 
-  const all = (items ?? list.data ?? []).filter((item) => item.step_id === stepId);
+  const all = (items ?? list.data ?? []).filter((item) => allSteps || item.step_id === stepId);
   const replaced = new Set(all.map((i) => i.supersedes_id));
-  const files = all.filter((i) => ["photo", "document", "audio"].includes(i.type) && !replaced.has(i.id));
+  const files = all.filter((i) => ["photo", "document", "audio", "note"].includes(i.type) && !replaced.has(i.id));
   const open = files.find((i) => i.id === openId);
 
   function changed() {
@@ -107,8 +109,8 @@ export function EvidenceGallery({
               <span className="font-medium capitalize">
                 {item.type} #{item.id} · {item.step_id ?? "whole task"}
               </span>
-              <span className="font-mono text-muted">
-                {new Date(`${item.created_at.replace(/Z$/, "")}Z`).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+              <span className="text-xs text-muted">
+                {new Date(/[zZ]|[+-]\d\d:\d\d$/.test(item.created_at) ? item.created_at : `${item.created_at}Z`).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
               </span>
             </p>
             {item.capture_method === "pack" && <p className="text-muted">Reference from task pack</p>}
@@ -117,7 +119,9 @@ export function EvidenceGallery({
                 {item.quality.passed ? "✓ Accepted" : `! ${item.quality.message}`}
               </p>
             )}
-            {item.type === "audio" ? (
+            {item.type === "note" ? (
+              <p className="whitespace-pre-wrap">{item.content ?? "Note recorded"}</p>
+            ) : item.type === "audio" ? (
               <audio controls preload="none" src={`${API_URL}/evidence/${item.id}/file`} className="w-full" />
             ) : (
               <button type="button" className="btn text-sm" onClick={() => setOpenId(item.id)}>
@@ -127,6 +131,7 @@ export function EvidenceGallery({
           </li>
         ))}
       </ul>
+      {files.length === 0 && <p className="text-sm text-muted">No evidence recorded yet.</p>}
     </section>
   );
 }

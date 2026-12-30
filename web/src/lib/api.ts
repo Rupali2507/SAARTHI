@@ -54,6 +54,7 @@ export type StepStatus = {
   mandatory: boolean;
   locked: boolean;
   locked_by: string[];
+  field_ids?: string[];
   reason: string | null;
   updated_at: string;
   photos?: PhotoProgress[];

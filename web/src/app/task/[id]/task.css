@@ -1785,13 +1785,90 @@ body:has(.task-app) #content {
 .task-chat-scroll {
   display: flex;
   min-height: 0;
+  min-width: 0;
   flex: 1 1 0;
   flex-direction: column;
   gap: 18px;
   overflow-y: auto;
+  overflow-x: hidden;
   overscroll-behavior: contain;
   scrollbar-color: var(--border) transparent;
   scrollbar-width: thin;
+}
+
+.task-conversation .task-message-list > .task-worker-message {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.task-conversation .task-worker-message .task-message-copy {
+  max-width: 85%;
+  flex: 0 1 auto;
+  background: var(--surface-raised);
+}
+
+.task-conversation .task-message-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 5px 10px;
+}
+
+.task-message-heading time,
+.task-message-heading span,
+.task-message-heading button {
+  color: var(--muted);
+  font-size: 0.7rem;
+  font-weight: 400;
+}
+
+.task-message-heading time {
+  margin-left: auto;
+}
+
+.chat-step-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.chat-step-heading,
+.chat-record {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+  background: var(--surface);
+  color: var(--foreground);
+}
+
+.chat-step-heading {
+  border-left: 3px solid var(--accent);
+}
+
+.chat-step-heading > p {
+  margin: 5px 0;
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+.chat-step-heading .task-message-heading,
+.chat-record .task-message-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-size: 0.8rem;
+}
+
+.task-step-messages {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat-record > p {
+  margin: 5px 0 0;
+  overflow-wrap: anywhere;
 }
 
 .task-chat-scroll > * {
@@ -1863,6 +1940,25 @@ body:has(.task-app) #content {
 .task-conversation > .task-composer {
   flex: 0 0 auto;
   margin-top: 0;
+}
+
+.task-evidence-drawer {
+  flex: 0 0 auto;
+  border-top: 1px solid var(--border);
+  padding-top: 8px;
+}
+
+.task-evidence-drawer > summary {
+  color: var(--muted);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.task-evidence-drawer-content {
+  max-height: 30dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-top: 8px;
 }
 
 .task-content-inner > details {

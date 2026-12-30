@@ -10,6 +10,7 @@ export type Item = {
   type: string;
   capture_method: string;
   source_ref: string | null;
+  content?: string | null;
   supersedes_id: number | null;
   created_at: string;
   quality: { passed: boolean; message: string; page_count?: number; bad_pages?: number[] } | null;

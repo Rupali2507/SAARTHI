@@ -73,13 +73,13 @@ def _model() -> str:
     return os.getenv("LLM_MODEL", DEFAULT_MODEL)
 
 
-def _post(payload: dict) -> httpx.Response:
+def _post(payload: dict, timeout: float = TIMEOUT_SECONDS) -> httpx.Response:
     base = os.getenv("LLM_BASE_URL", DEFAULT_BASE_URL).rstrip("/")
     return httpx.post(
         f"{base}/chat/completions",
         headers={"Authorization": f"Bearer {os.getenv('LLM_API_KEY')}"},
         json=payload,
-        timeout=TIMEOUT_SECONDS,
+        timeout=timeout,
     )
 
 
@@ -91,6 +91,7 @@ def _ask(
     json_mode: bool = False,
     schema: dict | None = None,
     max_tokens: int = 600,
+    timeout: float = TIMEOUT_SECONDS
 ) -> str | None:
     """One model call, timed and logged. Returns None when it fails."""
     model = _model()
@@ -117,7 +118,8 @@ def _ask(
     started = time.perf_counter()
     status, usage, answer = None, {}, None
     try:
-        response = _post(payload)
+        # Only a longer wait changes the call, so existing callers stay as they were.
+        response = _post(payload) if timeout == TIMEOUT_SECONDS else _post(payload, timeout)
         status = response.status_code
         response.raise_for_status()
         body = response.json()

@@ -56,7 +56,7 @@ def _convert(source: Path, input_format: str) -> None:
     command += ["-vn", "-ar", "16000", "-ac", "1", str(wav_path(source))]
     try:
         subprocess.run(command, check=True, capture_output=True, timeout=30)
-    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+    except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as problem:
         print("ffmpeg could not read the recording:", getattr(problem, "stderr", b""))
         source.unlink(missing_ok=True)
         wav_path(source).unlink(missing_ok=True)

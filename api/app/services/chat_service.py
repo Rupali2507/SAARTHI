@@ -87,6 +87,8 @@ def _apply_answer(session_id: int, step, answer: str, pending: dict, db: Session
     """Yes saves the value with its recording. No saves nothing."""
     if answer == "reject":
         return say("rejected"), []
+    if "note" in pending:  # a step with no values: the worker's words are the note
+        return _save_step_note(session_id, step, pending["note"], db)
     field_id = pending["field_id"]
     data = FieldSet(
         value=pending["value"],
@@ -100,6 +102,18 @@ def _apply_answer(session_id: int, step, answer: str, pending: dict, db: Session
         _finish_step_if_complete(session_id, step.step_id, db)
     return say("saved", prompt=_prompt(session_id, db)), [field_id]
 
+def _save_step_note(session_id: int, step, text: str, db: Session):
+    """Keep the worker's words as this step's note, then finish the step if it can be."""
+    evidence_service.add_note(
+        session_id,
+        evidence_service.NoteCreate(step_id=step.step_id, content=text),
+        db,
+    )
+    try:
+        _finish_step_if_complete(session_id, step.step_id, db)
+    except MoveError:  # for example the step also needs a photo
+        return say("photo_first"), []
+    return say("saved", prompt=_prompt(session_id, db)), []
 
 def _current_step(session_id: int, db: Session):
     """The step the chat is on. Optional steps come after all mandatory ones."""
@@ -246,8 +260,7 @@ def _act(session_id: int, step, detected: dict, text: str, db: Session):
     mine = [f for f in fields if f.field_id in step.field_ids]
 
     if not mine:  # a step with no fields takes a free note
-        note = evidence_service.NoteCreate(step_id=step.step_id, content=text)
-        evidence_service.add_note(session_id, note, db)
+        return _save_step_note(session_id, step, text, db)
     elif len(mine) > 1:
         return say("several_values"), []
     elif intent == "dont_know":
@@ -368,6 +381,9 @@ def _read_back(session_id: int, step, intent: str, heard: str, db: Session):
         mine = [f for f in fields if last and f.field_id == last.field_id]
     else:
         mine = [f for f in fields if step and f.field_id in step.field_ids]
+    if not mine and step and intent == "provide_observation":
+    # Nothing to fill in: the worker is telling us what they did. Read it back.
+       return say("read_back_note", heard=heard), {"note": heard}    
     if len(mine) != 1:
         return say("cannot_voice"), None
 
