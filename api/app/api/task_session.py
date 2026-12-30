@@ -31,10 +31,13 @@ from api.app.services.task_session_service import (
 from api.app.services.tasklist_import_service import MAX_TASKLIST_BYTES
 
 router = APIRouter(prefix="/task-sessions", tags=["Task Sessions"])
+
+
 def _tasklist_error(status: int, code: str, message: str) -> HTTPException:
     return HTTPException(
         status_code=status, detail={"code": code, "message": message, "details": {}}
     )
+
 
 @router.post("/{session_id}/tasklist", response_model=TaskSessionDetail)
 def upload_tasklist(

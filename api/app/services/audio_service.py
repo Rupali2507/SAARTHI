@@ -27,6 +27,8 @@ FORMATS = {
     "audio/wav": (".wav", "wav"),
     "audio/x-wav": (".wav", "wav"),
 }
+
+
 def sniff_mime(data: bytes) -> str | None:
     """Work out the audio type from the file's first bytes.
 
@@ -44,6 +46,7 @@ def sniff_mime(data: bytes) -> str | None:
     if data[:3] == b"ID3" or data[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"):
         return "audio/mpeg"
     return None
+
 
 def wav_path(original: Path) -> Path:
     return original.with_name(original.stem + ".16k.wav")

@@ -160,10 +160,12 @@ def extract_unit(text: str) -> str | None:
     """The unit said, or None."""
     return next((UNITS[t] for t in _tokens(text) if t in UNITS), None)
 
+
 def same_unit(said: str, expected: str) -> bool:
     """A pack may write "volts" or "Volt" for the unit heard as "V"."""
     wanted = expected.strip().lower()
     return said.lower() == UNITS.get(wanted, wanted).lower()
+
 
 def format_number(number: float) -> str:
     return str(int(number)) if number.is_integer() else str(number)

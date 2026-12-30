@@ -13,7 +13,7 @@ from sqlmodel import Session, select
 
 from api.app.models import Evidence, Message, Observation, StepStatus, TaskSession
 from api.app.schemas.task_pack import PhotoRequirement, TaskPackSchema, TaskStep
-from api.app.services import ocr_service,tasklist_llm
+from api.app.services import ocr_service, tasklist_llm
 from api.app.services.step_rules import MoveError
 from api.app.services.task_pack_service import register_task_pack
 from api.app.services.task_session_service import (
@@ -131,10 +131,13 @@ def _uploaded_text(filename: str | None, content_type: str | None, data: bytes) 
         "Upload a PDF, Word, text, Markdown, CSV, JPG, or PNG task list",
     )
 
+
 def pasted_name(title: str | None) -> str:
     """A file name for a pasted checklist: its title, or a default. Always ends in .txt."""
     name = re.sub(r"[\\/]+", " ", title or "").strip()[:120]
     return f"{name or 'Pasted task list'}.txt"
+
+
 def _clean_step(text: str) -> str:
     text = re.sub(r"\s+", " ", text).strip(" \t-–—•")
     return text[:500].strip()

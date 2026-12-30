@@ -91,7 +91,7 @@ def _ask(
     json_mode: bool = False,
     schema: dict | None = None,
     max_tokens: int = 600,
-    timeout: float = TIMEOUT_SECONDS
+    timeout: float = TIMEOUT_SECONDS,
 ) -> str | None:
     """One model call, timed and logged. Returns None when it fails."""
     model = _model()
@@ -119,7 +119,9 @@ def _ask(
     status, usage, answer = None, {}, None
     try:
         # Only a longer wait changes the call, so existing callers stay as they were.
-        response = _post(payload) if timeout == TIMEOUT_SECONDS else _post(payload, timeout)
+        response = (
+            _post(payload) if timeout == TIMEOUT_SECONDS else _post(payload, timeout)
+        )
         status = response.status_code
         response.raise_for_status()
         body = response.json()

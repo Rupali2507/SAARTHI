@@ -8,7 +8,7 @@ from api.app.services.numbers import (
     extract_numbers,
     extract_unit,
     format_number,
-    same_unit
+    same_unit,
 )
 
 MAX_WINDOW = 12  # spoken words that can make up one value

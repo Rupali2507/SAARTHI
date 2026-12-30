@@ -140,6 +140,7 @@ def test_whisper_doubt_fails_the_gate(client, new_session, monkeypatch):
     assert quality["passed"] is False
     assert quality["reasons"] == ["probably_not_speech", "low_confidence"]
 
+
 def test_a_real_ogg_labelled_as_webm_is_converted(client, new_session, temp_uploads):
     import shutil
     import subprocess
@@ -148,12 +149,25 @@ def test_a_real_ogg_labelled_as_webm_is_converted(client, new_session, temp_uplo
         pytest.skip("ffmpeg is not installed")
     ogg = temp_uploads.parent / "tone.ogg"
     subprocess.run(
-        ["ffmpeg", "-nostdin", "-loglevel", "error", "-y", "-f", "lavfi",
-         "-i", "sine=frequency=440:duration=2", "-c:a", "libvorbis", str(ogg)],
+        [
+            "ffmpeg",
+            "-nostdin",
+            "-loglevel",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=440:duration=2",
+            "-c:a",
+            "libvorbis",
+            str(ogg),
+        ],
         check=True,
     )
     response = upload(client, new_session["id"], ogg.read_bytes(), "audio/webm")
     assert response.status_code == 201
+
 
 @pytest.mark.parametrize("mime", ["", "application/octet-stream", "video/webm"])
 def test_a_recording_with_a_wrong_label_is_still_accepted(

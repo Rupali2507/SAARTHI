@@ -16,7 +16,12 @@ from api.app.services import (
     transcribe_service,
 )
 from api.app.services.intents import detect_intent
-from api.app.services.numbers import extract_numbers, extract_unit, format_number,same_unit
+from api.app.services.numbers import (
+    extract_numbers,
+    extract_unit,
+    format_number,
+    same_unit,
+)
 from api.app.services.replies import say
 from api.app.services.step_rules import MoveError, StepState
 from api.app.services.task_session_service import (
@@ -45,9 +50,26 @@ YES = {
 NO = {"no", "wrong", "nahi", "nahin", "galat", "galat hai", "नहीं", "गलत", "गलत है"}
 
 AFTER_YES = {
-    "save", "it", "this", "that", "please", "is", "correct", "right",
-    "do", "kar", "karo", "dijiye", "सेव", "करो", "करें", "कर", "दो",
+    "save",
+    "it",
+    "this",
+    "that",
+    "please",
+    "is",
+    "correct",
+    "right",
+    "do",
+    "kar",
+    "karo",
+    "dijiye",
+    "सेव",
+    "करो",
+    "करें",
+    "कर",
+    "दो",
 }
+
+
 def _yes_or_no(text: str) -> str | None:
     """Only a bare yes or no counts. "No damage" is not a "no"."""
     words = " ".join(re.sub(r"[.,!?।]", " ", text.lower()).split())
@@ -105,6 +127,7 @@ def _apply_answer(session_id: int, step, answer: str, pending: dict, db: Session
         _finish_step_if_complete(session_id, step.step_id, db)
     return say("saved", prompt=_prompt(session_id, db)), [field_id]
 
+
 def _save_step_note(session_id: int, step, text: str, db: Session):
     """Keep the worker's words as this step's note, then finish the step if it can be."""
     evidence_service.add_note(
@@ -117,6 +140,7 @@ def _save_step_note(session_id: int, step, text: str, db: Session):
     except MoveError:  # for example the step also needs a photo
         return say("photo_first"), []
     return say("saved", prompt=_prompt(session_id, db)), []
+
 
 def _current_step(session_id: int, db: Session):
     """The step the chat is on. Optional steps come after all mandatory ones."""
@@ -385,8 +409,8 @@ def _read_back(session_id: int, step, intent: str, heard: str, db: Session):
     else:
         mine = [f for f in fields if step and f.field_id in step.field_ids]
     if not mine and step and intent == "provide_observation":
-    # Nothing to fill in: the worker is telling us what they did. Read it back.
-       return say("read_back_note", heard=heard), {"note": heard}    
+        # Nothing to fill in: the worker is telling us what they did. Read it back.
+        return say("read_back_note", heard=heard), {"note": heard}
     if len(mine) != 1:
         return say("cannot_voice"), None
 
