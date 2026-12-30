@@ -16,7 +16,7 @@ from api.app.services import (
     transcribe_service,
 )
 from api.app.services.intents import detect_intent
-from api.app.services.numbers import extract_numbers, extract_unit, format_number
+from api.app.services.numbers import extract_numbers, extract_unit, format_number,same_unit
 from api.app.services.replies import say
 from api.app.services.step_rules import MoveError, StepState
 from api.app.services.task_session_service import (
@@ -44,7 +44,10 @@ YES = {
 }
 NO = {"no", "wrong", "nahi", "nahin", "galat", "galat hai", "नहीं", "गलत", "गलत है"}
 
-
+AFTER_YES = {
+    "save", "it", "this", "that", "please", "is", "correct", "right",
+    "do", "kar", "karo", "dijiye", "सेव", "करो", "करें", "कर", "दो",
+}
 def _yes_or_no(text: str) -> str | None:
     """Only a bare yes or no counts. "No damage" is not a "no"."""
     words = " ".join(re.sub(r"[.,!?।]", " ", text.lower()).split())
@@ -191,7 +194,7 @@ def _read_number(text: str, field, label: str) -> tuple[str | None, str]:
     if len(numbers) != 1:  # never guess between numbers
         return None, say("one_number", label=label)
     unit = extract_unit(text)
-    if unit and field.unit and unit.lower() != field.unit.lower():
+    if unit and field.unit and not same_unit(unit, field.unit):
         return None, say("wrong_unit", label=label, unit=field.unit)
     return format_number(numbers[0]), ""
 

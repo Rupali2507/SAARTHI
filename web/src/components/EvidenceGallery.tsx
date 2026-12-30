@@ -70,7 +70,7 @@ export function EvidenceGallery({
         Evidence ({files.length})
       </h3>
       {!closed && !readOnly && (
-        <label className="btn w-full cursor-pointer focus-within:outline">
+        <label className="btn relative w-full cursor-pointer focus-within:outline">
           {busy ? "Checking…" : "Upload document (PDF, JPG, PNG)"}
           <input
             type="file"

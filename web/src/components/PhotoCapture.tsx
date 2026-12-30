@@ -70,6 +70,11 @@ export function PhotoCapture({
       if (quality && !quality.passed) setNotice(quality.message);
       else if (quality?.looks_like?.length)
         setNotice(say("Saved. It looks like an earlier photo, please check.", "सेव हो गया। यह पिछली फ़ोटो जैसी दिखती है, जाँच लें।"));
+            window.dispatchEvent(new CustomEvent("saarthi:photo", {
+        detail: quality && !quality.passed
+          ? quality.message
+          : say("Photo uploaded and saved. Take it again if it looks wrong.", "फ़ोटो सेव हो गई। गलत लगे तो दोबारा लें।"),
+      }));
       done();
     } catch (problem) {
       setNotice(friendlyError(problem));
@@ -92,7 +97,7 @@ export function PhotoCapture({
   }
 
   const picker = (label: string, subject: string, from: "camera" | "gallery", primary = false) => (
-    <label className={`btn flex-1 cursor-pointer focus-within:outline ${primary ? "btn-primary" : ""}`}>
+    <label className={`btn relative flex-1 cursor-pointer focus-within:outline ${primary ? "btn-primary" : ""}`}>
       {label}
       <input
         type="file"

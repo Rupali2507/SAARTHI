@@ -6,7 +6,7 @@ import type { Item } from "@/components/EvidenceViewer";
 import { ChatStepRecords, chatTime } from "@/components/ChatStepRecords";
 import { EvidenceGallery } from "@/components/EvidenceGallery";
 import type { ChatReply, Message } from "@/lib/phase2-types";
-import { VoicePanel } from "@/components/VoicePanel";
+import { VoiceConversation } from "@/components/VoiceConversation";
 import { SaarthiOrb } from "@/components/SaarthiOrb";
 import { useSettings } from "@/lib/settings";
 
@@ -104,6 +104,15 @@ export function ChatPanel({
     if (area && wasAtBottom.current) area.scrollTop = area.scrollHeight;
   }, [messages.length, pendingReply, currentStepId, evidence.length, fields]);
 
+  const stepNumber = steps.findIndex((step) => step.step_id === currentStepId) + 1;
+  const started = steps.some((step) => step.state !== "pending");
+  const task = (instruction ?? "").replace(/^\s*\[\s*[xX]?\s*\]\s*/, "");
+  const greeting = !task
+    ? language === "hi" ? "सभी चरण पूरे हो गए हैं।" : "All the steps are done. You can review and submit."
+    : language === "hi"
+      ? `${started ? "चलिए निरीक्षण जारी रखें।" : "नमस्ते, मैं सारथी हूँ।"} चरण ${stepNumber}: ${task}`
+      : `${started ? "Let's continue the inspection." : "Hello, I'm Saarthi. Let's begin your inspection."} Step ${stepNumber}: ${task}`;
+
   function speak(message: Message) {
     speakText(message.text, message.lang);
   }
@@ -115,7 +124,7 @@ export function ChatPanel({
   }
 
   useEffect(() => {
-    if (!readAloud || history.loading) return;
+    if (history.loading) return;
     const currentStepMessages = messages.filter(
       (item) => item.sender === "copilot" && item.step_id === currentStepId,
     );
@@ -125,8 +134,9 @@ export function ChatPanel({
     const key = latest ? `message-${latest.id}` : `instruction-${currentStepId}`;
     if (lastAutoSpoken.current === key) return;
     lastAutoSpoken.current = key;
+    if (!readAloud || speaking) return; // voice mode does its own talking
     speakText(textToSpeak, latest?.lang ?? language);
-  }, [currentStepId, history.loading, instruction, language, messages, readAloud]);
+  }, [currentStepId, history.loading, instruction, language, messages, readAloud, speaking]);
 
   async function send(value: string, typed: boolean) {
     if (!value.trim() || sending) return;
@@ -254,7 +264,15 @@ export function ChatPanel({
 
       {!closed && (
         <div className="task-composer sticky bottom-0 space-y-2 bg-background pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-          {speaking && <VoicePanel sessionId={sessionId} stepId={currentStepId} onReply={received} />}
+          {speaking && (
+            <VoiceConversation
+              sessionId={sessionId}
+              stepId={currentStepId}
+              greeting={greeting}
+              onReply={received}
+              onClose={() => setSpeaking(false)}
+            />
+          )}
           <form
             className="task-input-form flex items-center gap-2 rounded-full border border-border bg-surface p-1"
             onSubmit={(event) => {
@@ -271,7 +289,11 @@ export function ChatPanel({
               value={text}
               onChange={(event) => setText(event.target.value)}
             />
-            <button type="button" className="btn" aria-label={speaking ? "Close voice input" : "Open voice input"} aria-pressed={speaking} onClick={() => setSpeaking(!speaking)}>
+            <button type="button" className="btn" aria-label={speaking ? "Close voice input" : "Open voice input"} aria-pressed={speaking} onClick={() => {
+              // Phones only allow speech that starts from a tap.
+              if (!speaking) window.speechSynthesis?.speak(new SpeechSynthesisUtterance(" "));
+              setSpeaking(!speaking);
+            }}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
                 <rect x="9" y="2" width="6" height="13" rx="3" />
                 <path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8" />
@@ -294,4 +316,3 @@ export function ChatPanel({
     </section>
   );
 }
-

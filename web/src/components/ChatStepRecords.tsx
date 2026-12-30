@@ -59,7 +59,7 @@ export function ChatStepRecords({ sessionId, step, files, fields, editable, onCh
         </div>
       ))}
       {editable && step.required_evidence_types.includes("document") && (
-        <label className="btn cursor-pointer">
+        <label className="btn relative cursor-pointer">
           {busy ? "Uploading…" : "Upload document"}
           <input type="file" className="sr-only" accept="application/pdf,image/jpeg,image/png" disabled={busy}
             onChange={(event) => {

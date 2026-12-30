@@ -8,6 +8,7 @@ from api.app.services.numbers import (
     extract_numbers,
     extract_unit,
     format_number,
+    same_unit
 )
 
 MAX_WINDOW = 12  # spoken words that can make up one value
@@ -30,11 +31,11 @@ def find(field: dict, definition: dict, text: str) -> str | None:
 
     if field["type"] == "number":
         unit, said = field.get("unit"), extract_unit(text)
-        if unit and said and said != unit:
+        if unit and said and not same_unit(said, unit):
             return None
         # A bare unit is enough only if no other field uses it.
         only_one = sum(f.get("unit") == unit for f in definition["fields"]) == 1
-        if not (named or (unit and said == unit and only_one)):
+        if not (named or (unit and said and same_unit(said, unit) and only_one)):
             return None
         numbers = extract_numbers(text)
         return format_number(numbers[0]) if len(numbers) == 1 else None
@@ -51,7 +52,7 @@ def from_box(field: dict, definition: dict, text: str) -> str | None:
     """The value in a box the worker marked for this field, so no name is needed."""
     if field["type"] == "number":
         said = extract_unit(text)
-        if field.get("unit") and said and said != field["unit"]:
+        if field.get("unit") and said and not same_unit(said, field["unit"]):
             return None
         numbers = extract_numbers(text)
         return format_number(numbers[0]) if len(numbers) == 1 else None
@@ -114,7 +115,7 @@ def supported(field: dict, value: str, quote: str, source: str) -> bool:
         return False
     if field["type"] == "number":
         said = extract_unit(quote)
-        if unit and said and said != unit:
+        if unit and said and not same_unit(said, unit):
             return False
         # "230" must not be taken out of "2300"
         return value in [format_number(n) for n in extract_numbers(quote)]
