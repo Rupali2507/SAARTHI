@@ -7,7 +7,7 @@
   <br/><br/>
   A voice-and-vision copilot that guides frontline workers through real-world service tasks, captures supporting evidence, detects missing or conflicting information, and prepares an auditable record for expert review.
   <br/><br/>
-  <a href="https://saarthi-copilot.duckdns.org/"><strong>Live Demo</strong></a> ·
+  <!-- <a href="https://saarthi-copilot.duckdns.org/"><strong>Live Demo</strong></a> · -->
   <a href="https://github.com/Rupali2507/SAARTHI"><strong>Source Code</strong></a>
 </p>
 
@@ -35,7 +35,7 @@ SAARTHI uses AI to assist with language understanding and information extraction
 
 ## Live Application
 
-**Try SAARTHI:** https://saarthi-copilot.duckdns.org/
+**Try SAARTHI:** https://saarthi-copilot.duckdns.org/ (Disabled as of now. Will be live soon.)
 
 1. Open the application.
 2. Select **Sign in**.
