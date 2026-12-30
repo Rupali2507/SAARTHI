@@ -100,7 +100,9 @@ export function VoicePanel({
         audio.close();
         stream.getTracks().forEach((track) => track.stop());
         setRecording(false);
-        const blob = new Blob(parts, { type: active.mimeType });
+// Some browsers leave the type blank or say "video/webm" for audio.
+        const kind = active.mimeType.startsWith("audio/") ? active.mimeType : "audio/webm";
+        const blob = new Blob(parts, { type: kind });
         setClip((old) => {
           if (old) URL.revokeObjectURL(old.url);
           return { blob, url: URL.createObjectURL(blob) };

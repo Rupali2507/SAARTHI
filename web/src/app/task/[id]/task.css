@@ -1884,3 +1884,188 @@ body:has(.task-app) #content {
     gap: 14px;
   }
 }
+
+/* Choose how to add the task list: a file, or text typed or pasted */
+.task-landing-tabs {
+  display: inline-flex;
+  gap: 4px;
+  margin-top: 23px;
+  border: 1px solid #49484d;
+  border-radius: 999px;
+  padding: 4px;
+  background: #232325;
+}
+
+.task-landing-tabs button {
+  min-height: 40px;
+  border: 0;
+  border-radius: 999px;
+  padding: 0 18px;
+  background: transparent;
+  color: #b9b8c1;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.task-landing-tabs button[aria-selected="true"] {
+  background: #c8c4f4;
+  color: #22202f;
+  font-weight: 600;
+}
+
+.task-landing-tabs button:disabled {
+  cursor: progress;
+}
+
+.task-landing-tabs + .task-upload-box,
+.task-landing-tabs + .task-paste-box {
+  margin-top: 14px;
+}
+
+.task-paste-box {
+  display: flex;
+  width: min(100%, 650px);
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid #49484d;
+  border-radius: 15px;
+  padding: 12px 13px 10px;
+  background: #2b2b2d;
+  text-align: left;
+  transition: border-color 160ms ease, background-color 160ms ease;
+}
+
+.task-paste-box:focus-within,
+.task-paste-box.is-uploading {
+  border-color: #777483;
+  background: #303033;
+}
+
+.task-paste-name,
+.task-paste-text {
+  width: 100%;
+  border: 1px solid #3d3d44;
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: #232325;
+  color: #f0eff5;
+  font: inherit;
+  font-size: 0.93rem;
+}
+
+.task-paste-text {
+  min-height: 150px;
+  resize: vertical;
+  line-height: 1.55;
+}
+
+.task-paste-name::placeholder,
+.task-paste-text::placeholder {
+  color: #8e8d96;
+}
+
+.task-paste-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.task-paste-footer p {
+  flex: 1 1 220px;
+  margin: 0;
+  color: #aaa9b2;
+  font-size: 0.72rem;
+}
+
+.task-paste-send {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  border-radius: 999px;
+  padding: 0 6px 0 16px;
+  background: #c8c4f4;
+  color: #22202f;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.task-paste-send:disabled {
+  background: #45444c;
+  color: #9d9ca6;
+  cursor: not-allowed;
+}
+
+.task-paste-send .task-upload-arrow {
+  border-color: #22202f;
+  background: #22202f;
+  color: #c8c4f4;
+}
+
+.task-paste-send:disabled .task-upload-arrow {
+  border-color: #5a5962;
+  background: #5a5962;
+  color: #9d9ca6;
+}
+
+:root[data-theme="light"] .task-landing-tabs,
+:root[data-theme="light"] .task-paste-box {
+  border-color: var(--border);
+  background: var(--surface-raised);
+}
+
+:root[data-theme="light"] .task-landing-tabs button {
+  color: var(--muted);
+}
+
+:root[data-theme="light"] .task-landing-tabs button[aria-selected="true"] {
+  background: var(--brand);
+  color: var(--brand-contrast);
+}
+
+:root[data-theme="light"] .task-paste-name,
+:root[data-theme="light"] .task-paste-text {
+  border-color: var(--border);
+  background: #ffffff;
+  color: var(--foreground);
+}
+
+:root[data-theme="light"] .task-paste-footer p {
+  color: var(--muted);
+}
+
+:root[data-theme="light"] .task-paste-send {
+  background: var(--brand);
+  color: var(--brand-contrast);
+}
+
+:root[data-theme="light"] .task-paste-send:disabled {
+  background: #d9d7e0;
+  color: #77757f;
+}
+
+@media (max-width: 767px) {
+  .task-landing-tabs {
+    width: 100%;
+  }
+
+  .task-landing-tabs button {
+    flex: 1;
+    padding: 0 10px;
+  }
+
+  .task-paste-box {
+    padding-inline: 10px;
+  }
+
+  .task-paste-send {
+    width: 100%;
+    justify-content: space-between;
+  }
+}

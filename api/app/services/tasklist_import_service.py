@@ -131,7 +131,10 @@ def _uploaded_text(filename: str | None, content_type: str | None, data: bytes) 
         "Upload a PDF, Word, text, Markdown, CSV, JPG, or PNG task list",
     )
 
-
+def pasted_name(title: str | None) -> str:
+    """A file name for a pasted checklist: its title, or a default. Always ends in .txt."""
+    name = re.sub(r"[\\/]+", " ", title or "").strip()[:120]
+    return f"{name or 'Pasted task list'}.txt"
 def _clean_step(text: str) -> str:
     text = re.sub(r"\s+", " ", text).strip(" \t-–—•")
     return text[:500].strip()
@@ -142,7 +145,7 @@ def parse_tasklist(text: str, title: str, pack_id: str | None = None) -> TaskPac
     rows = [line.strip() for line in text.splitlines() if line.strip()]
     if not rows:
         raise MoveError(
-            422, "empty_tasklist", "I could not find any task steps in that file"
+            422, "empty_tasklist", "I could not find any task steps in that list"
         )
 
     marked = any(NUMBERED_LINE.match(row) or BULLET_LINE.match(row) for row in rows)

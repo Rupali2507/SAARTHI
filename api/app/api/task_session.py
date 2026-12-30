@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlmodel import Session, select
 
 from api.app.core.auth import current_worker
@@ -31,24 +31,43 @@ from api.app.services.task_session_service import (
 from api.app.services.tasklist_import_service import MAX_TASKLIST_BYTES
 
 router = APIRouter(prefix="/task-sessions", tags=["Task Sessions"])
-
+def _tasklist_error(status: int, code: str, message: str) -> HTTPException:
+    return HTTPException(
+        status_code=status, detail={"code": code, "message": message, "details": {}}
+    )
 
 @router.post("/{session_id}/tasklist", response_model=TaskSessionDetail)
 def upload_tasklist(
     session_id: int,
-    file: UploadFile = File(...),
+    file: UploadFile | None = File(None),
+    text: str | None = Form(None),  # a checklist typed or pasted instead of a file
+    title: str | None = Form(None),  # name for a pasted checklist
     actor: Worker = Depends(current_worker),
     session: Session = Depends(get_session),
 ):
-    """Start a worker's uploaded checklist, preserving any previous work."""
-    data = file.file.read(MAX_TASKLIST_BYTES + 1)
+    """Start a worker's checklist, from an uploaded file or from pasted text."""
+    if file is not None and text is not None:
+        raise _tasklist_error(422, "choose_one", "Send a file or typed text, not both")
+    if file is None and text is None:
+        raise _tasklist_error(
+            422, "tasklist_required", "Add a file or type your task list"
+        )
+    if file is not None:
+        filename, content_type = file.filename, file.content_type
+        data = file.file.read(MAX_TASKLIST_BYTES + 1)
+    else:
+        filename, content_type = (
+            tasklist_import_service.pasted_name(title),
+            "text/plain",
+        )
+        data = text.encode("utf-8")
     task_session = session.get(TaskSession, session_id)
     old_pack = (
         session.get(TaskPack, task_session.task_pack_id) if task_session else None
     )
     try:
         result = tasklist_import_service.replace_created_session_tasklist(
-            session_id, file.filename, file.content_type, data, session
+            session_id, filename, content_type, data, session
         )
         imported_session = session.get(TaskSession, result.id)
         if imported_session:

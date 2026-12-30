@@ -27,12 +27,35 @@ function conversationalPrompt(instruction: string, language: string) {
   return `Let’s work through this together. Please ${first}`;
 }
 
+function pickVoice(lang: string) {
+  const voices = window.speechSynthesis.getVoices();
+  const exact = lang === "hi" ? "hi-in" : "en-in";
+  const start = lang === "hi" ? "hi" : "en";
+  return (
+    voices.find((v) => v.lang.replace("_", "-").toLowerCase() === exact) ||
+    voices.find((v) => v.lang.toLowerCase().startsWith(start)) ||
+    null
+  );
+}
+
 function speakText(textToSpeak: string, lang: string) {
-  if (!window.speechSynthesis) return;
-  const utterance = new SpeechSynthesisUtterance(textToSpeak);
-  utterance.lang = lang === "hi" ? "hi-IN" : "en-IN";
-  window.speechSynthesis.cancel();
-  window.speechSynthesis.speak(utterance);
+  const synth = window.speechSynthesis;
+  if (!synth) return;
+  const say = () => {
+    const utterance = new SpeechSynthesisUtterance(textToSpeak);
+    const voice = pickVoice(lang);
+    if (voice) {
+      utterance.voice = voice;
+      utterance.lang = voice.lang;
+    } else {
+      utterance.lang = lang === "hi" ? "hi-IN" : "en-IN";
+    }
+    synth.cancel();
+    setTimeout(() => synth.speak(utterance), 50); // Chrome can drop speak() right after cancel()
+  };
+  // Voices load late on the first visit, so wait for them.
+  if (synth.getVoices().length) say();
+  else synth.addEventListener("voiceschanged", say, { once: true });
 }
 
 export function ChatPanel({

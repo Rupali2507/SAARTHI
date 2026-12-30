@@ -27,7 +27,23 @@ FORMATS = {
     "audio/wav": (".wav", "wav"),
     "audio/x-wav": (".wav", "wav"),
 }
+def sniff_mime(data: bytes) -> str | None:
+    """Work out the audio type from the file's first bytes.
 
+    Some browsers label a recording with an empty type or "video/webm", so the
+    label alone cannot be trusted. Only real audio containers are recognised.
+    """
+    if data[:4] == b"\x1a\x45\xdf\xa3":
+        return "audio/webm"
+    if data[:4] == b"OggS":
+        return "audio/ogg"
+    if data[:4] == b"RIFF" and data[8:12] == b"WAVE":
+        return "audio/wav"
+    if data[4:8] == b"ftyp":
+        return "audio/mp4"
+    if data[:3] == b"ID3" or data[:2] in (b"\xff\xfb", b"\xff\xf3", b"\xff\xf2"):
+        return "audio/mpeg"
+    return None
 
 def wav_path(original: Path) -> Path:
     return original.with_name(original.stem + ".16k.wav")
@@ -41,6 +57,7 @@ def _convert(source: Path, input_format: str) -> None:
     try:
         subprocess.run(command, check=True, capture_output=True, timeout=30)
     except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+        print("ffmpeg could not read the recording:", getattr(problem, "stderr", b""))
         source.unlink(missing_ok=True)
         wav_path(source).unlink(missing_ok=True)
         raise MoveError(
@@ -63,6 +80,8 @@ def save_audio(
 
     # Browsers send e.g. "audio/webm;codecs=opus".
     mime = (content_type or "").split(";")[0].strip().lower()
+    # The file's own bytes beat the browser's label, which is sometimes wrong.
+    mime = sniff_mime(data) or mime
     if mime not in FORMATS:
         raise MoveError(415, "unsupported_media_type", "Please send an audio file")
     if not data:
