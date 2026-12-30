@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
   // (Our API paths end in a slash, so Next must not strip trailing slashes.)
   skipTrailingSlashRedirect: true,
   // Lets `npm run dev` be opened through a tunnel address on a phone.
-  allowedDevOrigins: ["*.trycloudflare.com", "*.ngrok-free.app"],
+  allowedDevOrigins: ["*.trycloudflare.com", "*.ngrok-free.app", "*.ngrok-free.dev"],
   async rewrites() {
     const target = process.env.API_PROXY_TARGET ?? "http://127.0.0.1:8000";
     return [

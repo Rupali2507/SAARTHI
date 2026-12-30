@@ -1,320 +1,184 @@
 # SAARTHI
 
-**An AI-powered field task execution and verification platform.**
+**A voice-and-vision copilot that guides a field worker through a checklist and collects evidence for expert review.**
 
-SAARTHI aims to simplify field operations by providing structured task workflows, worker management, task execution tracking, and verification. It uses configurable task packs to define field activities, required information, evidence, and validation rules.
+**Live:** <https://saarthi-copilot.duckdns.org/> (choose **Sign in → Continue with demo**)
 
-## Features
+Built for EY Techathon 7.0, Problem Statement 2: *AI for every worker*.
 
-- **Worker Management:** Create, view, update, and deactivate workers.
-- **Task Pack Management:** Define field workflows using structured JSON task packs.
-- **Task Pack Validation:** Validate task pack definitions before storing them.
-- **Task Session Management:** Create and track field task sessions.
-- **Database Management:** Store workers, task packs, sessions, and audit logs.
-- **REST API:** Backend services built using FastAPI.
-- **Automated Testing:** Validate core functionality using Pytest.
+---
 
-## Technology Stack
+## The problem
 
-| Component | Technology |
+Field workers complete checklist tasks while juggling speech, photos, forms and job notes, often in noisy places and in Hindi or Hinglish. Evidence goes missing, values get retyped, and the reviewer cannot tell where a number came from.
+
+SAARTHI walks the worker through one step at a time, records what they say, type and photograph, links values to their evidence, shows what is missing, and keeps an auditable trail.
+
+**SAARTHI does not make safety, medical, engineering, legal or financial decisions.** When asked for one, it says so and points the worker to a qualified reviewer.
+
+## What it does
+
+**For the worker**
+
+- **Bring your own checklist.** Upload a PDF, Word file, text, Markdown, CSV or photo of a task list, or paste it. It becomes an ordered set of steps.
+- **One step at a time,** with step order enforced and reasons required to skip optional steps.
+- **Talk or type** in English, Hindi or Hinglish, with replies read aloud if wanted.
+- **Photo evidence** with checks for blur, darkness, glare and duplicates. Location metadata is removed.
+- **Documents:** text is read from PDFs and images (OCR in English and Hindi).
+- **Accessibility:** large text, high contrast, large tap targets.
+
+**For trust**
+
+- Values are linked to the evidence they came from.
+- Missing, unconfirmed and conflicting values are shown.
+- A value heard by voice is read back and saved only after "yes".
+- Every action is written to a hash-chained audit log that can be verified.
+
+**For the reviewer**
+
+- A read-only queue of all task sessions, with their evidence and audit logs.
+- Latency and cost totals on the metrics page.
+
+## How it works
+
+```mermaid
+flowchart LR
+  U[Worker or reviewer browser] --> W[Next.js web app]
+  W -->|/api proxy| A[FastAPI]
+  A --> S[Service layer]
+  S --> D[(SQLite)]
+  S --> F[Audio, photos, documents]
+  S --> STT[Speech to text<br/>faster-whisper or Groq Whisper]
+  S --> V[OpenCV quality checks]
+  S --> O[Tesseract and PyMuPDF]
+  S --> L[LLM through Groq]
+```
+
+**Models assist; rules decide.** Step order, required photos, quality checks and number parsing are plain Python. The language model splits uploaded checklists into steps, rewords instructions, labels messages the rules cannot match and helps extract values. A step it reads from a checklist is kept only if its words appear in the uploaded file. If no model is configured, rule-based fallbacks and typing still work.
+
+## Tech stack
+
+| Layer | Technology |
 |---|---|
-| Backend | Python, FastAPI |
-| Data Models | SQLModel |
+| Web | Next.js 16, React 19, TypeScript, Tailwind CSS 4 |
+| API | Python 3.12, FastAPI, SQLModel, Alembic |
 | Database | SQLite |
-| Data Validation | Pydantic |
-| Database Migrations | Alembic |
-| API Documentation | Swagger UI |
-| Testing | Pytest |
-| Code Quality | Ruff |
+| Speech | faster-whisper (local), Groq Whisper (optional) |
+| Vision and documents | OpenCV, Tesseract, PyMuPDF |
+| Language model | Groq (optional) |
+| Deployment | Docker Compose, Caddy |
 
-## Project Structure
+## Run it locally
 
-```text
-SAARTHI/
-│
-├── api/
-│   ├── app/
-│   │   ├── api/                 # API endpoints
-│   │   ├── core/                # Database configuration
-│   │   ├── models/              # Database models
-│   │   ├── schemas/             # Request and response schemas
-│   │   ├── services/            # Application logic
-│   │   └── main.py              # FastAPI application
-│   │
-│   ├── alembic/                 # Database migrations
-│   ├── tests/                   # Automated tests
-│   └── requirements.txt         # Python dependencies
-│
-├── packs/                       # Sample task pack definitions
-│   ├── sample_service_visit.json
-│   └── sample_equipment_check.json
-│
-├── docs/                        # Project documentation
-├── web/                         # Frontend application
-├── alembic.ini                  # Alembic configuration
-├── pyproject.toml               # Ruff configuration
-└── README.md
-```
-
-## Getting Started
-
-## Authentication and workspaces
-
-Worker accounts are created from the sign-in page with a phone number and password. The account is signed in immediately and its role is always `worker`. Each worker sees only task packs assigned to that account and their own task sessions. A new account starts empty and can use **Start your task** to upload a checklist.
-
-The public demo action signs in to the existing demo worker. The migration marks the existing Isha account as the demo account and assigns the task packs that were already in the database to Isha only. The demo account remains separate from newly registered workers.
-
-Reviewer accounts are provisioned from the server environment with this command. They cannot be created from the public sign-up form.
+**You need:** Python 3.12, Node.js 22, ffmpeg, and Tesseract with English and Hindi data.
 
 ```bash
-./.venv/bin/alembic upgrade head
-./.venv/bin/python scripts/create_reviewer.py --name "Reviewer Name" --phone "9876500000"
+# Ubuntu / Debian
+sudo apt-get install -y ffmpeg tesseract-ocr tesseract-ocr-hin
 ```
-
-Reviewers sign in with the same phone-and-password form and land in the reviewer workspace. Their API role is loaded from the database. The browser no longer selects or submits a role. Authenticated browser sessions use an HttpOnly, SameSite=Lax cookie and expire after 12 hours. Set `SAARTHI_COOKIE_SECURE=1` when serving over HTTPS.
-
-Older worker rows that had no password do not become password accounts automatically. They are kept in the database with their task history, while only the designated demo account is accessible through the demo action.
-
-An administrator can preserve access for a known active worker profile from before sign-in by setting its password from the server environment with this command.
-
-```bash
-./.venv/bin/python scripts/set_worker_password.py --phone "9876500000"
-```
-
-### Prerequisites
-
-- Python 3.10 or later
-- pip
-- Git
-
-### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/Rupali2507/SAARTHI
 cd SAARTHI
-```
 
-### 2. Create a Virtual Environment
-
-```bash
 python3 -m venv .venv
-```
-
-Activate it:
-
-**Linux/macOS**
-
-```bash
-source .venv/bin/activate
-```
-
-**Windows**
-
-```bash
-.venv\Scripts\activate
-```
-
-### 3. Install Dependencies
-
-```bash
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r api/requirements.txt
-```
+cd web && npm install && cd ..
 
-## Running the Backend
-
-Start the FastAPI development server from the project root:
-
-```bash
-uvicorn api.app.main:app --reload
-```
-
-The backend will run at:
-
-```text
-http://127.0.0.1:8000
-```
-
-### API Documentation
-
-FastAPI automatically generates interactive API documentation.
-
-- Swagger UI: `http://127.0.0.1:8000/docs`
-- ReDoc: `http://127.0.0.1:8000/redoc`
-
-### Health Check
-
-```http
-GET /health
-```
-
-Example response:
-
-```json
-{
-  "status": "healthy"
-}
-```
-
-### Version
-
-```http
-GET /version
-```
-
-Example response:
-
-```json
-{
-  "version": "1.0.0"
-}
-```
-
-## API Endpoints
-
-### Worker Management
-
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/workers/` | Create a worker |
-| GET | `/workers/` | Retrieve workers |
-| PATCH | `/workers/{worker_id}` | Update worker details |
-| DELETE | `/workers/{worker_id}` | Deactivate a worker |
-
-### Task Pack Management
-
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/task-packs/load` | Load and register sample task packs |
-| GET | `/task-packs/` | Retrieve active task packs |
-
-### Task Session Management
-
-| Method | Endpoint | Description |
-|---|---|---|
-| POST | `/task-sessions/` | Create a task session |
-| GET | `/task-sessions/{session_id}` | Retrieve a task session |
-| GET | `/task-sessions/worker/{worker_id}` | Retrieve sessions for a worker |
-
-## Task Packs
-
-Task packs define structured field workflows in JSON format.
-
-Each task pack can contain:
-
-- Pack identification and version.
-- Task title.
-- Execution steps.
-- Required fields.
-- Validation rules.
-- Calculations.
-- Escalation triggers.
-
-Two sample task packs are currently included:
-
-1. `sample_service_visit.json`
-2. `sample_equipment_check.json`
-
-### Loading Sample Task Packs
-
-1. Start the backend.
-2. Open Swagger UI at `http://127.0.0.1:8000/docs`.
-3. Locate `POST /task-packs/load`.
-4. Execute the endpoint.
-
-The application reads the JSON files, validates their structure, and registers the task packs in the database.
-
-To retrieve registered task packs, use:
-
-```http
-GET /task-packs/
-```
-
-## Database
-
-SAARTHI currently uses SQLite for local development.
-
-The database contains the following core entities:
-
-| Table | Purpose |
-|---|---|
-| `worker` | Stores worker information |
-| `taskpack` | Stores task pack definitions |
-| `tasksession` | Tracks task execution sessions |
-| `auditlog` | Stores task session activity records |
-
-Database tables are created when the FastAPI application starts.
-
-### Database Migrations
-
-Alembic is configured for database schema versioning.
-
-Check the current migration:
-
-```bash
-alembic current
-```
-
-Generate a migration after modifying database models:
-
-```bash
-alembic revision --autogenerate -m "describe your changes"
-```
-
-Apply migrations:
-
-```bash
+cp .env.example .env               # then edit it
 alembic upgrade head
+python -m api.app.seed             # demo account, sample packs, reviewer
+
+make dev                           # API on :8000, web on :3000
 ```
 
-## Running Tests
+Open <http://localhost:3000>. API documentation is at <http://localhost:8000/docs>.
 
-Run the backend test suite:
+## Configuration
+
+| Variable | What it does | Default |
+|---|---|---|
+| `DATABASE_URL` | Database location | `sqlite:///./saarthi.db` |
+| `UPLOAD_DIR` | Where evidence files are stored | `uploads` |
+| `LLM_API_KEY` | Groq key. Leave unset to run without a language model | unset |
+| `LLM_MODEL`, `LLM_BASE_URL` | Use another model or provider | built in |
+| `STT_PROVIDER` | `groq` or `local` | `local` |
+| `WHISPER_MODEL` | Local Whisper size | `small` |
+| `VISION_PROVIDER` | `groq` turns on photo descriptions | off |
+| `OCR_LANG` | For example `eng+hin` | `eng` |
+| `REVIEWER_PHONE`, `REVIEWER_PASSWORD` | Reviewer account created by the seed step | unset |
+| `SAARTHI_COOKIE_SECURE` | Set to `1` when serving over HTTPS | `0` |
+| `API_PROXY_TARGET` | Where the web app forwards `/api` | `http://127.0.0.1:8000` |
+
+Never commit `.env`.
+
+## Deploy with Docker
+
+Create `.env.server` with the variables above (including `SAARTHI_COOKIE_SECURE=1`), then:
 
 ```bash
-python -m pytest api/tests/ -v
+SITE_ADDRESS=your-domain.example docker compose up -d --build
+docker compose exec api python -m api.app.seed
 ```
 
-The tests cover task pack loading, validation, and database registration.
+Caddy obtains the HTTPS certificate and routes `/api` to the API.
 
-## Code Quality
+## Accounts
 
-SAARTHI uses Ruff for linting and formatting.
+| Role | How to get one | Can do |
+|---|---|---|
+| Demo worker | **Continue with demo** on the sign-in page | Run the sample task packs |
+| Worker | **Create account** with phone and password | Upload a checklist and run it; sees only their own tasks |
+| Reviewer | Created by the seed step, or by another reviewer | Read all task work; cannot change it |
 
-Check for linting issues:
+Passwords are stored as scrypt hashes. Sessions use an HttpOnly cookie and expire after 12 hours.
+
+## Task packs
+
+A task pack is a JSON file in `packs/` that defines steps, fields, required photos and reference files. See [`packs/README.md`](packs/README.md). Two samples are included: an equipment condition check and a service visit.
+
+## Testing and evaluation
 
 ```bash
-ruff check api/
+python -m pytest api/tests -q      # 341 tests
+ruff check . && ruff format --check .
+cd web && npm run lint && npm run build
 ```
 
-Check formatting:
+Early field-extraction evaluation (26 Dec 2026, 2 runs, a very small sample, so treat it as a smoke test rather than a benchmark):
 
-```bash
-ruff format --check api/
-```
+| Approach | Text precision / recall | Number precision / recall | Invented values |
+|---|---|---|---|
+| Full pipeline (rules + model) | 67% / 67% | 100% / 100% | 0 |
+| Model only (baseline) | 67% / 67% | 50% / 50% | 1 |
 
-Format the code:
+Details: [extraction evaluation](docs/extraction_eval.md) · [failure log](docs/failure_log.md)
 
-```bash
-ruff format api/
-```
+## Status and limitations
 
-## Development Status
+| Requirement | Status |
+|---|---|
+| Guided checklist and workflow state | Done |
+| Speech, photos, forms and documents | Done |
+| Evidence linked to values | Done |
+| Missing, blurred and conflicting evidence | Done |
+| Audit trail | Done |
+| Latency and cost reporting | Done |
+| Supplied validation rules and calculations | **Not applied yet** |
+| Expert escalation and reviewer decisions | **Partial:** judgement requests are refused and steps can be flagged; reviewers cannot approve or reject |
+| Task-completion quality dossier | **Not built yet** |
+| Speech accuracy report across noise and accents | **Not done yet** |
 
-The project is being developed in phases.
+**Known issues**
 
-The current backend implementation focuses on:
+- Sending a value before a step's required photo returns an error, but the value is still saved.
+- Values outside a pack's validation range are accepted without a warning.
+- Faces and house numbers are not blurred automatically.
+- With hosted models switched on, messages, recordings and photos are sent to Groq.
 
-- Core API setup.
-- Database models and configuration.
-- Worker management.
-- Task pack loading and validation.
-- Task pack persistence.
-- Task session management.
-- Initial automated tests.
-- Database migration setup.
+## Documentation
 
-Frontend integration and additional verification features are part of the ongoing development.
-
----
-
-**SAARTHI — Making field operations structured, trackable, and verifiable.**
+- [Architecture](docs/architecture.md)
+- [Model and data disclosure](DISCLOSURE.md)
+- [Troubleshooting](docs/Troubleshooting.md)
