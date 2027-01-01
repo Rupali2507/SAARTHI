@@ -29,6 +29,7 @@ from api.app.services.task_session_service import (
     submit_session,
 )
 from api.app.services.tasklist_import_service import MAX_TASKLIST_BYTES
+from api.app.services.validation_service import validate_session
 
 router = APIRouter(prefix="/task-sessions", tags=["Task Sessions"])
 
@@ -258,5 +259,13 @@ def save_field(
                 "details": error.details,
             },
         )
+    except ValueError as error:
+        raise HTTPException(status_code=404, detail=str(error))
+
+
+@router.get("/{session_id}/validation")
+def read_validation(session_id: int, session: Session = Depends(get_session)):
+    try:
+        return validate_session(session_id, session)
     except ValueError as error:
         raise HTTPException(status_code=404, detail=str(error))

@@ -1,0 +1,37 @@
+"""Apply the task pack's rules to one session's current values."""
+
+import json
+
+from sqlmodel import Session
+
+from api.app.models import TaskPack, TaskSession
+from api.app.services import rules
+from api.app.services.evidence_service import get_fields
+
+
+def validate_session(session_id: int, db: Session) -> dict:
+    task_session = db.get(TaskSession, session_id)
+    if not task_session:
+        raise ValueError("Task session not found")
+    pack = db.get(TaskPack, task_session.task_pack_id)
+    definition = json.loads(pack.definition_json)
+    fields = {field.field_id: field for field in get_fields(session_id, db)}
+
+    results = rules.evaluate(
+        definition.get("validation_rules", []),
+        {field_id: field.value for field_id, field in fields.items()},
+    )
+    for item in results:  # so a reviewer can trace each result to its source
+        field = fields.get(item["field_id"])
+        item["label"] = field.label if field else item["field_id"]
+        item["status"] = field.status if field else None
+        item["evidence_ids"] = field.evidence_ids if field else []
+
+    outcomes = (rules.PASS, rules.FAIL, rules.CANNOT_EVALUATE)
+    return {
+        "summary": {
+            outcome: sum(item["result"] == outcome for item in results)
+            for outcome in outcomes
+        },
+        "rules": results,
+    }
