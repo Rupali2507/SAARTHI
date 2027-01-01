@@ -6,7 +6,7 @@ from sqlmodel import Session
 
 from api.app.models import TaskPack, TaskSession
 from api.app.services import rules
-from api.app.services.evidence_service import get_fields
+from api.app.services.evidence_service import get_fields, calculations, rules
 
 
 def validate_session(session_id: int, db: Session) -> dict:
@@ -17,10 +17,8 @@ def validate_session(session_id: int, db: Session) -> dict:
     definition = json.loads(pack.definition_json)
     fields = {field.field_id: field for field in get_fields(session_id, db)}
 
-    results = rules.evaluate(
-        definition.get("validation_rules", []),
-        {field_id: field.value for field_id, field in fields.items()},
-    )
+    values = {field_id: field.value for field_id, field in fields.items()}
+    results = rules.evaluate(definition.get("validation_rules", []), values)
     for item in results:  # so a reviewer can trace each result to its source
         field = fields.get(item["field_id"])
         item["label"] = field.label if field else item["field_id"]
@@ -34,4 +32,5 @@ def validate_session(session_id: int, db: Session) -> dict:
             for outcome in outcomes
         },
         "rules": results,
+        "calculations": calculations.run(definition.get("calculations", []), values),
     }

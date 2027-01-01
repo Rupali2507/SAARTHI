@@ -94,7 +94,16 @@
       "message": "Voltage is outside the acceptable range"
     }
   ],
-  "calculations": [],
+   "calculations": [
+    {
+      "id": "voltage_deviation",
+      "label": "Difference from 230 V",
+      "inputs": {"v": "voltage"},
+      "formula": "abs(v - 230)",
+      "output_unit": "V",
+      "round": 1
+    }
+  ],
   "escalation_triggers": [
     {
       "id": "low_voltage",

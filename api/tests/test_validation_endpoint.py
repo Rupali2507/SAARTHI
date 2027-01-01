@@ -24,7 +24,7 @@ def test_low_voltage_fails_and_a_correction_passes(client, new_session):
     assert rule["result"] == "fail"
     assert rule["value"] == "180"
     assert rule["evidence_ids"]
-
+    assert check(client, session_id)["calculations"][0]["result"] == 50.0
     set_voltage(client, session_id, 230)
     assert check(client, session_id)["rules"][0]["result"] == "pass"
 
