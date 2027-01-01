@@ -15,6 +15,8 @@ import { useLoad } from "@/lib/use-load";
 import { useText } from "@/lib/text";
 import { updateSettings, useSettings } from "@/lib/settings";
 import { PhotoCapture } from "@/components/PhotoCapture";
+import { ResultsPanel } from "@/components/ResultsPanel";
+import { ValuesPanel } from "@/components/ValuesPanel";
 
 function checklistLabel(instruction: string) {
   return instruction
@@ -240,6 +242,13 @@ export function TaskRunner({
               closed={closed} onChanged={afterChange} refresh={refresh} />
           ) : undefined}
         />
+                <details className="task-evidence-drawer">
+          <summary>Values and checks</summary>
+          <div className="task-evidence-drawer-content space-y-6">
+            <ValuesPanel sessionId={data.id} closed={closed} refresh={refresh} onChanged={afterChange} />
+            <ResultsPanel sessionId={data.id} refresh={refresh} />
+          </div>
+        </details>
           </div>
         </div>
       </div>

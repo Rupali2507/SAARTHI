@@ -7,6 +7,7 @@ import { BOARD_LOOK, boardStatus, type Candidate, type EvidenceRow, type Gap } f
 import { useSettings } from "@/lib/settings";
 import { useLoad } from "@/lib/use-load";
 
+
 /** Status board and confirmation: every field, what backs it, and what still needs a yes. */
 export function ValuesPanel({
   sessionId,
@@ -80,8 +81,10 @@ export function ValuesPanel({
       );
     });
 
-  const decide = (id: number, action: "accept" | "edit" | "reject", value?: string) =>
-    run(() => api.post(`${base}/candidates/${id}/decision`, { action, value: value ?? null }));
+  const decide = (id: number, action: "accept" | "edit" | "reject", value?: string, reason?: string) =>
+    run(() =>
+      api.post(`${base}/candidates/${id}/decision`, { action, value: value ?? null, reason: reason || null }),
+    );
 
   return (
     <section aria-labelledby="values-title" className="space-y-3">
@@ -150,7 +153,7 @@ export function ValuesPanel({
                   evidence={rows.get(c.evidence_id)}
                   replaces={field.value !== null && field.value !== c.value ? `${field.value}${unit}` : null}
                   disabled={busy || closed}
-                  onDecide={(action, value) => decide(c.id, action, value)}
+                  onDecide={(action, value, reason) => decide(c.id, action, value, reason)}
                 />
               ))}
 
@@ -183,10 +186,12 @@ function Proposal({
   evidence?: EvidenceRow;
   replaces: string | null;
   disabled: boolean;
-  onDecide: (action: "accept" | "edit" | "reject", value?: string) => void;
+  onDecide: (action: "accept" | "edit" | "reject", value?: string, reason?: string) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(candidate.value);
+  const [reason, setReason] = useState("");
+  const blocked = disabled || (replaces !== null && reason.trim().length < 3);
   const unit = candidate.unit ? ` ${candidate.unit}` : "";
 
   return (
@@ -201,6 +206,15 @@ function Proposal({
         where={candidate.locator}
         quote={candidate.quote}
       />
+      {replaces && !disabled && (
+        <input
+          className="field"
+          aria-label="Reason for your choice"
+          placeholder="Why? (needed when values differ)"
+          value={reason}
+          onChange={(event) => setReason(event.target.value)}
+        />
+      )}
       {editing ? (
         <div className="flex gap-2">
           <input
@@ -212,8 +226,8 @@ function Proposal({
           <button
             type="button"
             className="btn btn-primary"
-            disabled={disabled || !draft.trim()}
-            onClick={() => onDecide("edit", draft.trim())}
+            disabled={blocked || !draft.trim()}
+            onClick={() => onDecide("edit", draft.trim(), reason.trim())}
           >
             Save
           </button>
@@ -226,10 +240,10 @@ function Proposal({
           <button type="button" className="btn btn-primary flex-1" disabled={disabled} onClick={() => onDecide("accept")}>
             Accept
           </button>
-          <button type="button" className="btn flex-1" disabled={disabled} onClick={() => setEditing(true)}>
+          <button type="button" className="btn flex-1" disabled={blocked} onClick={() => onDecide("accept", undefined, reason.trim())}>
             Edit
           </button>
-          <button type="button" className="btn flex-1" disabled={disabled} onClick={() => onDecide("reject")}>
+          <button type="button" className="btn flex-1" disabled={blocked} onClick={() => onDecide("reject", undefined, reason.trim())}>
             Reject
           </button>
         </div>

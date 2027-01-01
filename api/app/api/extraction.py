@@ -15,6 +15,7 @@ router = APIRouter(prefix="/task-sessions/{session_id}", tags=["Extraction"])
 class Decision(BaseModel):
     action: Literal["accept", "edit", "reject"]
     value: str | None = None  # only for edit
+    reason: str | None = None  # needed when it differs from the recorded value
 
 
 @router.post("/extract")
@@ -33,6 +34,7 @@ def decide_candidate(
     candidate_id: int,
     data: Decision,
     session: Session = Depends(get_session),
+    
 ):
     return _run(
         review_service.decide,
@@ -41,6 +43,7 @@ def decide_candidate(
         data.action,
         data.value,
         session,
+        data.reason
     )
 
 

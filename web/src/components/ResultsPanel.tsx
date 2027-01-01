@@ -1,0 +1,101 @@
+"use client";
+
+import { useLoad } from "@/lib/use-load";
+
+type Validation = {
+  summary: { pass: number; fail: number; cannot_evaluate: number };
+  rules: {
+    rule_id: string;
+    label: string;
+    result: "pass" | "fail" | "cannot_evaluate";
+    value: string | null;
+    message: string | null;
+  }[];
+  calculations: {
+    calculation_id: string;
+    label: string;
+    formula: string;
+    inputs: { name: string; value: string | null }[];
+    result: number | null;
+    unit: string | null;
+  }[];
+  contradictions: {
+    field_id: string;
+    label: string;
+    sides: { value: string; evidence_ids: number[] }[];
+  }[];
+  missing: { kind: string; id: string; detail: string | null }[];
+};
+
+// A symbol and a word, so meaning never depends on colour alone.
+const LOOK = {
+  pass: { symbol: "✓", label: "Within rule", tone: "bg-ok-soft text-ok" },
+  fail: { symbol: "!", label: "Outside rule", tone: "bg-danger-soft text-danger" },
+  cannot_evaluate: { symbol: "?", label: "Cannot check", tone: "bg-warn-soft text-warn" },
+};
+
+const MISSING_KIND: Record<string, string> = {
+  field: "Value needed",
+  photo: "Photo needed",
+  waived: "Photo not captured",
+  not_observed: "Not observed",
+  skipped_step: "Step skipped",
+};
+
+/** What the pack's rules say about the recorded values, and what is still open. */
+export function ResultsPanel({ sessionId, refresh }: { sessionId: number; refresh: number }) {
+  const { data, error } = useLoad<Validation>(`/task-sessions/${sessionId}/validation?r=${refresh}`);
+
+  if (error) return <p role="alert" className="text-danger">{error}</p>;
+  if (!data) return <p className="text-muted">Checking…</p>;
+
+  return (
+    <section aria-label="Check results" className="space-y-3">
+      <h2 className="text-lg font-semibold">Rules</h2>
+      {data.rules.length === 0 && <p className="text-muted">This task has no rules.</p>}
+      {data.rules.map((rule) => (
+        <div key={rule.rule_id} className="card space-y-1">
+          <div className="flex items-start justify-between gap-2">
+            <span>{rule.label}: {rule.value ?? "no value"}</span>
+            <span className={`badge whitespace-nowrap ${LOOK[rule.result].tone}`}>
+              {LOOK[rule.result].symbol} {LOOK[rule.result].label}
+            </span>
+          </div>
+          {rule.message && <p className="text-sm">{rule.message}</p>}
+        </div>
+      ))}
+
+      {data.calculations.map((item) => (
+        <div key={item.calculation_id} className="card space-y-1">
+          <p>{item.label}: <strong>{item.result ?? "cannot calculate"}</strong> {item.result !== null && item.unit}</p>
+          <p className="font-mono text-xs text-muted">
+            {item.formula} · {item.inputs.map((i) => `${i.name} = ${i.value ?? "?"}`).join(", ")}
+          </p>
+        </div>
+      ))}
+
+      {data.contradictions.length > 0 && <h2 className="text-lg font-semibold">Values that differ</h2>}
+      {data.contradictions.map((item) => (
+        <div key={item.field_id} className="card space-y-1">
+          <p className="font-medium">≠ {item.label}</p>
+          <ul>
+            {item.sides.map((side) => (
+              <li key={side.value}>
+                {side.value} <span className="text-sm text-muted">(evidence #{side.evidence_ids.join(", #")})</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+
+      {data.missing.length > 0 && <h2 className="text-lg font-semibold">Still open</h2>}
+      <ul className="space-y-1">
+        {data.missing.map((item, i) => (
+          <li key={i}>
+            <strong>{MISSING_KIND[item.kind] ?? item.kind}:</strong> {item.detail}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

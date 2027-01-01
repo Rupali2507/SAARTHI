@@ -5,8 +5,10 @@ import json
 from sqlmodel import Session
 
 from api.app.models import TaskPack, TaskSession
-from api.app.services import rules
-from api.app.services.evidence_service import get_fields, calculations, rules
+from api.app.services import calculations, detectors, rules
+from api.app.services.evidence_service import get_fields
+from api.app.services.extraction_service import list_candidates
+from api.app.services.task_session_service import get_session_detail
 
 
 def validate_session(session_id: int, db: Session) -> dict:
@@ -33,4 +35,10 @@ def validate_session(session_id: int, db: Session) -> dict:
         },
         "rules": results,
         "calculations": calculations.run(definition.get("calculations", []), values),
+        "contradictions": detectors.contradictions(
+            list(fields.values()), list_candidates(session_id, db)
+        ),
+        "missing": detectors.missing(
+            list(fields.values()), get_session_detail(session_id, db).steps
+        ),
     }

@@ -4,7 +4,7 @@ from sqlmodel import Session, select
 
 from api.app.models import CandidateValue, Evidence
 from api.app.schemas.task_session import FieldSet
-from api.app.services import evidence_service, extraction_service, replies
+from api.app.services import evidence_service, extraction_service, replies,detectors
 from api.app.services.step_rules import MoveError
 from api.app.services.task_session_service import add_audit_log
 
@@ -18,6 +18,7 @@ def decide(
     action: str,
     value: str | None,
     db: Session,
+    reason: str | None = None,
 ) -> dict:
     """accept, edit or reject. Only accept and edit change the field."""
     task_session = evidence_service._open_session(session_id, db)
@@ -31,6 +32,23 @@ def decide(
         )
     if action == "edit" and not (value or "").strip():
         raise MoveError(422, "invalid_value", "Type the correct value")
+    reason = (reason or "").strip()
+    recorded = next(
+        (
+            f
+            for f in evidence_service.get_fields(session_id, db)
+            if f.field_id == candidate.field_id and f.value is not None
+        ),
+        None,
+    )
+    # Settling two values that differ must say why.
+    differs = recorded and not detectors.same_value(
+        recorded.type, recorded.value, candidate.value
+    )
+    if differs and len(reason) < 3:
+        raise MoveError(
+            422, "reason_required", "Please give a reason (at least 3 characters)."
+        )
 
     candidate.status = {"accept": "accepted", "edit": "edited", "reject": "rejected"}[
         action
@@ -40,7 +58,7 @@ def decide(
         db,
         session_id,
         f"candidate_{candidate.status}",
-        f"candidate {candidate.id}: {candidate.field_id} = {candidate.value}",
+        f"candidate {candidate.id}: {candidate.field_id} = {candidate.value}" + (f" ({reason})" if reason else ""),
         actor=f"worker:{task_session.worker_id}",
     )
 
