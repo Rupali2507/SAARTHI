@@ -123,8 +123,9 @@ def _apply_answer(session_id: int, step, answer: str, pending: dict, db: Session
     evidence_service.set_field(
         session_id, field_id, data, db, audio_id=pending["evidence_id"]
     )
-    if step and field_id in step.field_ids:
-        _finish_step_if_complete(session_id, step.step_id, db)
+    closes_step = step and field_id in step.field_ids
+    if closes_step and not _finish_step_if_complete(session_id, step.step_id, db):
+        return say("photo_first"), [field_id]
     return say("saved", prompt=_prompt(session_id, db)), [field_id]
 
 
@@ -135,9 +136,7 @@ def _save_step_note(session_id: int, step, text: str, db: Session):
         evidence_service.NoteCreate(step_id=step.step_id, content=text),
         db,
     )
-    try:
-        _finish_step_if_complete(session_id, step.step_id, db)
-    except MoveError:  # for example the step also needs a photo
+    if not _finish_step_if_complete(session_id, step.step_id, db):
         return say("photo_first"), []
     return say("saved", prompt=_prompt(session_id, db)), []
 
@@ -188,17 +187,26 @@ def _prompt(session_id: int, db: Session) -> str:
     return instruction
 
 
-def _finish_step_if_complete(session_id: int, step_id: str, db: Session) -> None:
-    """When every field of the step has an entry, capture it and start the next."""
+def _finish_step_if_complete(session_id: int, step_id: str, db: Session) -> bool:
+    """When every field of the step has an entry, capture it and start the next.
+
+    Returns False when the step cannot close yet because a photo is still needed.
+    """
     step = _current_step(session_id, db)
     fields = evidence_service.get_fields(session_id, db)
     if any(f.field_id in step.field_ids and f.status is None for f in fields):
-        return
-    move_step(session_id, step_id, StepState.captured, None, db)
+        return True
+    try:
+        move_step(session_id, step_id, StepState.captured, None, db)
+    except MoveError as error:
+        if error.code != "evidence_incomplete":
+            raise
+        return False
     following = _current_step(session_id, db)
     # An optional step is only started once the worker replies to it.
     if following and following.mandatory:
         move_step(session_id, following.step_id, StepState.active, None, db)
+    return True
 
 
 def _correcting(session_id: int, db: Session) -> bool:
@@ -303,8 +311,9 @@ def _act(session_id: int, step, detected: dict, text: str, db: Session):
         data = FieldSet(value=value, source_type="manual")
         evidence_service.set_field(session_id, mine[0].field_id, data, db)
 
-    _finish_step_if_complete(session_id, step.step_id, db)
     changed = [f.field_id for f in mine]
+    if not _finish_step_if_complete(session_id, step.step_id, db):
+        return say("photo_first"), changed
     return say("recorded", prompt=_prompt(session_id, db)), changed
 
 
