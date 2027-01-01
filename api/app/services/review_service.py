@@ -4,7 +4,7 @@ from sqlmodel import Session, select
 
 from api.app.models import CandidateValue, Evidence
 from api.app.schemas.task_session import FieldSet
-from api.app.services import evidence_service, extraction_service, replies,detectors
+from api.app.services import detectors, evidence_service, extraction_service, replies
 from api.app.services.step_rules import MoveError
 from api.app.services.task_session_service import add_audit_log
 
@@ -58,7 +58,8 @@ def decide(
         db,
         session_id,
         f"candidate_{candidate.status}",
-        f"candidate {candidate.id}: {candidate.field_id} = {candidate.value}" + (f" ({reason})" if reason else ""),
+        f"candidate {candidate.id}: {candidate.field_id} = {candidate.value}"
+        + (f" ({reason})" if reason else ""),
         actor=f"worker:{task_session.worker_id}",
     )
 

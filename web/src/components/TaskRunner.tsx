@@ -245,7 +245,9 @@ export function TaskRunner({
                 <details className="task-evidence-drawer">
           <summary>Values and checks</summary>
           <div className="task-evidence-drawer-content space-y-6">
-            <ValuesPanel sessionId={data.id} closed={closed} refresh={refresh} onChanged={afterChange} />
+            <ValuesPanel sessionId={data.id} closed={closed} refresh={refresh} onChanged={afterChange} onGoToStep={(stepId) => {
+    // Handle navigation to the requested step
+  }} />
             <ResultsPanel sessionId={data.id} refresh={refresh} />
           </div>
         </details>

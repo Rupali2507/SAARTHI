@@ -14,8 +14,11 @@ def _same(field_type: str, value: str):
             return text
     return text
 
+
 def same_value(field_type: str, first: str, second: str) -> bool:
     return _same(field_type, first) == _same(field_type, second)
+
+
 def _add_side(sides: dict, field_type: str, value, evidence_ids: list, source: str):
     """Group equal values together, keeping every source of each."""
     side = sides.setdefault(
