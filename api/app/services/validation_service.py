@@ -2,9 +2,9 @@
 
 import json
 
-from sqlmodel import Session
+from sqlmodel import Session, select
 
-from api.app.models import TaskPack, TaskSession
+from api.app.models import Evidence, TaskPack, TaskSession
 from api.app.services import calculations, detectors, rules
 from api.app.services.escalation_service import list_for
 from api.app.services.evidence_service import get_fields
@@ -22,7 +22,19 @@ def validate_session(session_id: int, db: Session) -> dict:
     fields = {field.field_id: field for field in get_fields(session_id, db)}
 
     values = {field_id: field.value for field_id, field in fields.items()}
-    results = rules.evaluate(definition.get("validation_rules", []), values)
+    steps = get_session_detail(session_id, db).steps
+    field_ids = {s["id"]: s.get("field_ids") or [] for s in definition["steps"]}
+    photographed = {
+        field_id
+        for step in steps
+        if step.photos and all(p.met and not p.waived for p in step.photos)
+        for field_id in field_ids.get(step.step_id, [])
+    }
+    results = rules.evaluate(
+        definition.get("validation_rules", []), values, photographed
+    )
+    query = select(Evidence).where(Evidence.task_session_id == session_id)
+    evidence = db.exec(query.order_by(Evidence.id)).all()
     for item in results:  # so a reviewer can trace each result to its source
         field = fields.get(item["field_id"])
         item["label"] = field.label if field else item["field_id"]
@@ -38,11 +50,12 @@ def validate_session(session_id: int, db: Session) -> dict:
         "rules": results,
         "calculations": calculations.run(definition.get("calculations", []), values),
         "contradictions": detectors.contradictions(
-            list(fields.values()), list_candidates(session_id, db)
+            list(fields.values()),
+            list_candidates(session_id, db),
+            {f["id"]: f.get("tolerance") for f in definition.get("fields", [])},
         ),
-        "missing": detectors.missing(
-            list(fields.values()), get_session_detail(session_id, db).steps
-        ),
+        "unreadable": detectors.unreadable(evidence, field_ids),
+        "missing": detectors.missing(list(fields.values()), steps),
     }
     questions = sum(item["status"] == "open" for item in list_for(session_id, db))
     report["readiness"] = readiness(list(fields.values()), report, questions)

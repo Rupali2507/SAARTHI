@@ -3,6 +3,8 @@
 Plain Python only. It reports both sides and never picks a winner.
 """
 
+import json
+
 
 def _same(field_type: str, value: str):
     """A form of the value that is safe to compare: 230 and 230.0 are equal."""
@@ -30,7 +32,40 @@ def _add_side(sides: dict, field_type: str, value, evidence_ids: list, source: s
         side["sources"].append(source)
 
 
-def contradictions(fields: list, candidates: list[dict]) -> list[dict]:
+def unreadable(evidence: list, field_ids: dict) -> list[dict]:
+    """Rejected files and weakly read text. `field_ids` maps step id to its fields."""
+    accepted = {}  # step id -> newest accepted evidence id
+    for row in evidence:
+        if row.quality and json.loads(row.quality).get("passed"):
+            accepted[row.step_id] = row.id
+    found = []
+    for row in evidence:
+        if row.capture_method == "pack":
+            continue
+        quality = json.loads(row.quality) if row.quality else {}
+        reason = None
+        if quality.get("passed") is False:
+            reason = quality.get("message") or "Failed the quality check"
+        elif row.ocr:
+            pages = json.loads(row.ocr).get("pages", [])
+            weak = sum(not line["readable"] for p in pages for line in p["lines"])
+            reason = f"{weak} line(s) of text could not be read" if weak else None
+        if reason:
+            found.append(
+                {
+                    "evidence_id": row.id,
+                    "step_id": row.step_id,
+                    "field_ids": field_ids.get(row.step_id, []),
+                    "reason": reason,
+                    "retaken": accepted.get(row.step_id, 0) > row.id,
+                }
+            )
+    return found
+
+
+def contradictions(
+    fields: list, candidates: list[dict], tolerances: dict | None = None
+) -> list[dict]:
     """Fields whose recorded value and undecided findings do not all agree."""
     found = []
     for field in fields:
@@ -48,6 +83,12 @@ def contradictions(fields: list, candidates: list[dict]) -> list[dict]:
                     [item["evidence_id"]],
                     item["extractor"],
                 )
+
+        # Numbers closer than the pack's tolerance agree.
+        allowed = (tolerances or {}).get(field.field_id)
+        numeric = sides and all(isinstance(key, float) for key in sides)
+        if allowed and numeric and max(sides) - min(sides) <= allowed:
+            sides = dict(list(sides.items())[:1])
 
         # "Not observed" together with a finding is also a disagreement.
         not_observed = field.status == "not_observed" and bool(sides)
@@ -79,6 +120,12 @@ def missing(fields: list, steps: list) -> list[dict]:
             elif photo.waived:
                 detail = f"{photo.subject}: could not be captured"
                 items.append({"kind": "waived", "id": step.step_id, "detail": detail})
+    for field in fields:
+        if field.status == "unverified":
+            detail = f"{field.label}: not confirmed"
+            items.append(
+                {"kind": "unconfirmed", "id": field.field_id, "detail": detail}
+            )
     for field in fields:
         if field.status == "not_observed":
             detail = f"{field.label}: {field.reason}"

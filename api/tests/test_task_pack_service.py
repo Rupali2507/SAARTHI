@@ -25,7 +25,7 @@ def test_register_task_packs(session):
 
     saved_packs = get_all_task_packs(session)
 
-    assert len(saved_packs) == 2
+    assert len(saved_packs) == 3
 
     saved_service_pack = next(
         pack for pack in saved_packs if pack.pack_id == "SERVICE_VISIT_001"

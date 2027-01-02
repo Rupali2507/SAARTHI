@@ -16,6 +16,7 @@ def readiness(fields: list, report: dict, open_questions: int) -> dict:
         "unverified_values": sum(f.status == "unverified" for f in fields),
         "failed_rules": report["summary"]["fail"],
         "open_questions": open_questions,
+        "unreadable": sum(not u["retaken"] for u in report.get("unreadable", [])),
         "not_captured": sum(
             kind in ("not_observed", "skipped_step", "waived") for kind in kinds
         ),

@@ -12,7 +12,10 @@ type Validation = {
     result: "pass" | "fail" | "cannot_evaluate";
     value: string | null;
     message: string | null;
+    description: string | null;
+    evidence_ids: number[];
   }[];
+  unreadable: { evidence_id: number; step_id: string | null; reason: string; retaken: boolean }[];
   calculations: {
     calculation_id: string;
     label: string;
@@ -41,6 +44,7 @@ const MISSING_KIND: Record<string, string> = {
   field: "Value needed",
   photo: "Photo needed",
   waived: "Photo not captured",
+  unconfirmed: "Confirmation needed",
   not_observed: "Not observed",
   skipped_step: "Step skipped",
 };
@@ -78,7 +82,10 @@ export function ResultsPanel({
               {LOOK[rule.result].symbol} {LOOK[rule.result].label}
             </span>
           </div>
-          {rule.message && <p className="text-sm">{rule.message}</p>}
+          {rule.description && <p className="text-sm">{rule.description}</p>}
+          {rule.evidence_ids.length > 0 && (
+            <p className="text-sm text-muted">Evidence #{rule.evidence_ids.join(", #")}</p>
+          )}
         </div>
       ))}
 
@@ -104,6 +111,16 @@ export function ResultsPanel({
           </ul>
         </div>
       ))}
+
+      {data.unreadable.length > 0 && <h2 className="text-lg font-semibold">Unreadable evidence</h2>}
+      <ul className="space-y-1">
+        {data.unreadable.map((item) => (
+          <li key={item.evidence_id}>
+            <strong>#{item.evidence_id}:</strong> {item.reason}
+            {item.retaken && <span className="text-muted"> (a later capture was accepted)</span>}
+          </li>
+        ))}
+      </ul>
 
       {data.missing.length > 0 && <h2 className="text-lg font-semibold">Still open</h2>}
       <ul className="space-y-1">

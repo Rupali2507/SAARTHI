@@ -1,0 +1,203 @@
+{
+  "pack_id": "PUMP_DEMO_001",
+  "version": 1,
+  "title": "Pump Service Visit (rules demo)",
+  "steps": [
+    {
+      "id": "step_1",
+      "field_ids": [
+        "equipment_id"
+      ],
+      "instruction": "Inspect the equipment physically",
+      "required_evidence_types": [
+        "photo"
+      ],
+      "photo_requirements": [
+        {
+          "subject": "equipment",
+          "count": 1,
+          "hint": "Show the whole equipment",
+          "hint_hi": "पूरा उपकरण दिखाएँ"
+        }
+      ],
+      "instruction_hi": "उपकरण की अच्छी तरह जाँच करें"
+    },
+    {
+      "id": "step_2",
+      "field_ids": [
+        "voltage"
+      ],
+      "instruction": "Check the power supply",
+      "required_evidence_types": [
+        "photo",
+        "number"
+      ],
+      "photo_requirements": [
+        {
+          "subject": "voltage meter",
+          "count": 1,
+          "hint": "Keep the reading clearly visible",
+          "hint_hi": "रीडिंग साफ़ दिखाएँ"
+        }
+      ],
+      "after": [
+        "step_1"
+      ],
+      "instruction_hi": "बिजली की सप्लाई जाँचें"
+    },
+    {
+      "id": "step_3",
+      "field_ids": [
+        "condition"
+      ],
+      "instruction": "Record the equipment condition",
+      "photo_requirements": [
+        {
+          "subject": "equipment condition",
+          "count": 1,
+          "hint": "Show the part you are reporting on",
+          "hint_hi": "जिस हिस्से की बात है, उसे दिखाएँ"
+        }
+      ],
+      "required_evidence_types": [
+        "text",
+        "photo"
+      ],
+      "after": [
+        "step_2"
+      ],
+      "instruction_hi": "उपकरण की स्थिति दर्ज करें"
+    },
+    {
+      "id": "step_4",
+      "instruction": "Add any extra notes",
+      "mandatory": false,
+      "required_evidence_types": [
+        "text"
+      ],
+      "instruction_hi": "कोई और टिप्पणी जोड़ें"
+    }
+  ],
+  "fields": [
+    {
+      "id": "equipment_id",
+      "label": "Equipment ID",
+      "type": "text",
+      "required": true,
+      "label_hi": "उपकरण आईडी"
+    },
+    {
+      "id": "voltage",
+      "label": "Measured voltage",
+      "type": "number",
+      "required": true,
+      "unit": "V",
+      "label_hi": "मापा गया वोल्टेज",
+      "tolerance": 1
+    },
+    {
+      "id": "condition",
+      "label": "Equipment condition",
+      "type": "text",
+      "required": true,
+      "label_hi": "उपकरण की स्थिति"
+    }
+  ],
+  "validation_rules": [
+    {
+      "id": "voltage_range",
+      "field": "voltage",
+      "operator": "between",
+      "value": [
+        200,
+        250
+      ],
+      "message": "Voltage is outside the acceptable range"
+    },
+    {
+      "id": "id_present",
+      "field": "equipment_id",
+      "operator": "required",
+      "message": "Equipment ID is needed"
+    },
+    {
+      "id": "id_format",
+      "field": "equipment_id",
+      "operator": "regex",
+      "value": "[A-Za-z]{2}-?[0-9]{3,6}",
+      "message": "ID should look like PX-4081"
+    },
+    {
+      "id": "voltage_limit",
+      "field": "voltage",
+      "operator": "at_most",
+      "value": 260,
+      "message": "Voltage is above 260 V"
+    },
+    {
+      "id": "voltage_photo",
+      "field": "voltage",
+      "operator": "requires_photo",
+      "message": "A meter photo is needed"
+    }
+  ],
+  "calculations": [
+    {
+      "id": "voltage_deviation",
+      "label": "Difference from 230 V",
+      "inputs": {
+        "v": "voltage"
+      },
+      "formula": "abs(v - 230)",
+      "output_unit": "V",
+      "round": 1
+    },
+    {
+      "id": "voltage_percent",
+      "label": "Percent of 230 V",
+      "inputs": {
+        "v": "voltage"
+      },
+      "formula": "v / 230 * 100",
+      "output_unit": "%",
+      "round": 1
+    }
+  ],
+  "escalation_triggers": [
+    {
+      "id": "low_voltage",
+      "field": "voltage",
+      "operator": "less_than",
+      "value": 180,
+      "message": "Voltage is critically low"
+    }
+  ],
+  "supplied_assets": [],
+  "terminology": [
+    {
+      "term": "voltage",
+      "translations": {
+        "en": "Voltage",
+        "hi": "वोल्टेज",
+        "hinglish": "Bijli ka voltage"
+      },
+      "unit": "V"
+    },
+    {
+      "term": "equipment_condition",
+      "translations": {
+        "en": "Equipment condition",
+        "hi": "उपकरण की स्थिति",
+        "hinglish": "Equipment ki condition"
+      }
+    },
+    {
+      "term": "inspection",
+      "translations": {
+        "en": "Inspection",
+        "hi": "निरीक्षण",
+        "hinglish": "Jaanch"
+      }
+    }
+  ]
+}

@@ -4,6 +4,8 @@ Plain Python only: no database and no model. The same input always gives the sam
 """
 
 import math
+import re
+from datetime import date
 
 PASS = "pass"
 FAIL = "fail"
@@ -56,19 +58,51 @@ def _compare(operator: str, value, limit) -> bool | None:
     return None  # an operator we do not know
 
 
-def evaluate(rules: list[dict], values: dict) -> list[dict]:
+def _date(value) -> date | None:
+    try:
+        return date.fromisoformat(str(value).strip())
+    except ValueError:
+        return None
+
+
+def _check(rule: dict, values: dict, photographed: set) -> bool | None:
+    operator, field_id = rule.get("operator"), rule.get("field")
+    value = values.get(field_id)
+    if operator == "required":
+        return value is not None
+    if operator == "requires_photo":
+        return field_id in photographed
+    if value is None:
+        return None
+    if operator in ("cross_field", "date_order"):  # this field <= the other one
+        read = _date if operator == "date_order" else _number
+        first, second = read(value), read(values.get(rule.get("other")))
+        return None if first is None or second is None else first <= second
+    if operator == "regex":
+        pattern = rule.get("value")
+        if not isinstance(pattern, str) or len(pattern) > 100:
+            return None
+        try:
+            return re.fullmatch(pattern, str(value).strip()[:200]) is not None
+        except re.error:
+            return None
+    return _compare(operator, value, rule.get("value"))
+
+
+def evaluate(
+    rules: list[dict], values: dict, photographed: set | None = None
+) -> list[dict]:
     """One result per rule. `values` maps field id to the current value."""
     results = []
     for rule in rules:
         value = values.get(rule.get("field"))
-        met = None
-        if value is not None:
-            met = _compare(rule.get("operator"), value, rule.get("value"))
+        met = _check(rule, values, photographed or set())
         result = CANNOT_EVALUATE if met is None else PASS if met else FAIL
         results.append(
             {
                 "rule_id": rule.get("id"),
                 "field_id": rule.get("field"),
+                "description": rule.get("description") or rule.get("message"),
                 "result": result,
                 "value": value,
                 "expected": {

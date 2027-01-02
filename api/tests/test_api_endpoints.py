@@ -33,10 +33,10 @@ def test_worker_cannot_promote_or_deactivate_an_account(client):
 def test_demo_task_pack_api(client):
     response = client.post("/task-packs/load")
     assert response.status_code == 200
-    assert response.json()["count"] == 2
+    assert response.json()["count"] == 3
     packs = client.get("/task-packs/")
     assert packs.status_code == 200
-    assert len(packs.json()) == 2
+    assert len(packs.json()) == 3
 
 
 def test_new_worker_cannot_load_demo_task_packs(client):
