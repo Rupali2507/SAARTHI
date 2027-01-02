@@ -9,6 +9,7 @@ from api.app.models import Message, Observation, TaskSession
 from api.app.schemas.message import ChatReply, MessageRead, MessageSend
 from api.app.schemas.task_session import FieldSet
 from api.app.services import (
+    escalation_service,
     evidence_service,
     llm,
     replies,
@@ -266,11 +267,27 @@ def _correct(session_id: int, intent: str, text: str, db: Session):
     return say("corrected", prompt=_prompt(session_id, db)), [field.field_id]
 
 
+def _escalate(session_id: int, step, question: str, db: Session) -> str:
+    """Decline, keep the question for a reviewer and repeat only recorded facts."""
+    step_id = step.step_id if step else None
+    escalation_service.create(session_id, question, step_id, db)
+    facts = [
+        f"{_label(session_id, f, db)}: {f.value}" + (f" {f.unit}" if f.unit else "")
+        for f in evidence_service.get_fields(session_id, db)
+        if f.value is not None
+    ]
+    parts = [say("refusal"), say("escalated")]
+    if facts:
+        parts.append(say("facts", facts=", ".join(facts)))
+    parts.append(_prompt(session_id, db))
+    return " ".join(parts)
+
+
 def _act(session_id: int, step, detected: dict, text: str, db: Session):
     """Do what the message asks. Returns (reply text, field ids that changed)."""
     intent = detected["label"]
     if intent == "ask_conclusion":
-        return say("refusal"), []
+        return _escalate(session_id, step, text, db), []
     if detected["method"] == "llm" and intent in NEEDS_EXACT_WORDS:
         return say("confirm_hint"), []
     answering = intent in ("provide_observation", "dont_know")
@@ -400,7 +417,7 @@ def send_message(session_id: int, data: MessageSend, db: Session) -> ChatReply:
 def _read_back(session_id: int, step, intent: str, heard: str, db: Session):
     """What to ask about a clear recording. Returns (reply, what is pending)."""
     if intent == "ask_conclusion":
-        return say("refusal"), None
+        return _escalate(session_id, step, heard, db), None
     if intent == "dont_know":
         return say("type_dont_know"), None
     if intent not in ("provide_observation", "correction"):

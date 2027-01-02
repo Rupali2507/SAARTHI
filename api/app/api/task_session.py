@@ -13,6 +13,7 @@ from api.app.schemas.task_session import (
     TaskSessionRead,
 )
 from api.app.services import pack_assets, tasklist_import_service
+from api.app.services.escalation_service import list_for
 from api.app.services.evidence_service import get_fields, set_field
 from api.app.services.metrics_service import summarise
 from api.app.services.step_rules import MoveError
@@ -269,3 +270,8 @@ def read_validation(session_id: int, session: Session = Depends(get_session)):
         return validate_session(session_id, session)
     except ValueError as error:
         raise HTTPException(status_code=404, detail=str(error))
+
+
+@router.get("/{session_id}/escalations")
+def read_escalations(session_id: int, session: Session = Depends(get_session)):
+    return list_for(session_id, session)

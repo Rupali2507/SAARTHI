@@ -42,6 +42,8 @@ TEXT: dict[str, dict[str, str]] = {
         "gaps_header": "Here is what is left: {checking} to check, {missing} still missing.",
         "gaps_more": "And {more} more.",
         "no_gaps": "Every required value has an entry. Please review and submit.",
+        "escalated": "I have recorded your question for a reviewer.",
+        "facts": "Recorded so far: {facts}.",
     },
     "hi": {
         "refusal": "मैं सुरक्षा, तकनीकी या नियमों से जुड़ा कोई निष्कर्ष नहीं दे सकता। कृपया किसी योग्य समीक्षक से पूछें।",
@@ -73,6 +75,8 @@ TEXT: dict[str, dict[str, str]] = {
         "gaps_header": "अब यह बाकी है: जाँचने के लिए {checking}, अभी तक नहीं मिले {missing}।",
         "gaps_more": "और {more} बाकी हैं।",
         "no_gaps": "सभी ज़रूरी मानों की प्रविष्टि हो गई है। कृपया जाँचकर जमा करें।",
+        "escalated": "मैंने आपका सवाल समीक्षक के लिए दर्ज कर लिया है।",
+        "facts": "अब तक दर्ज: {facts}।",
     },
 }
 

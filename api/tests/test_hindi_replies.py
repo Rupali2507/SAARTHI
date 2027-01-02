@@ -36,13 +36,13 @@ def say(client, sid, text, lang="auto"):
 
 def test_the_app_can_ask_for_hindi(client, new_session):
     reply = say(client, new_session["id"], "is it safe?", lang="hi")
-    assert reply["copilot_message"]["text"] == replies.TEXT["hi"]["refusal"]
+    assert reply["copilot_message"]["text"].startswith(replies.TEXT["hi"]["refusal"])
     assert reply["copilot_message"]["lang"] == "hi"
 
 
 def test_english_is_unchanged(client, new_session):
     reply = say(client, new_session["id"], "is it safe?", lang="en")
-    assert reply["copilot_message"]["text"] == replies.TEXT["en"]["refusal"]
+    assert reply["copilot_message"]["text"].startswith(replies.TEXT["en"]["refusal"])
 
 
 def test_auto_follows_the_script_the_worker_types(client, new_session):

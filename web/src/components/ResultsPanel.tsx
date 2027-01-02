@@ -26,6 +26,7 @@ type Validation = {
   }[];
   missing: { kind: string; id: string; detail: string | null }[];
 };
+type Escalation = { id: number; question: string; status: string; response: string | null };
 
 // A symbol and a word, so meaning never depends on colour alone.
 const LOOK = {
@@ -44,6 +45,7 @@ const MISSING_KIND: Record<string, string> = {
 
 /** What the pack's rules say about the recorded values, and what is still open. */
 export function ResultsPanel({ sessionId, refresh }: { sessionId: number; refresh: number }) {
+    const questions = useLoad<Escalation[]>(`/task-sessions/${sessionId}/escalations?r=${refresh}`);
   const { data, error } = useLoad<Validation>(`/task-sessions/${sessionId}/validation?r=${refresh}`);
 
   if (error) return <p role="alert" className="text-danger">{error}</p>;
@@ -96,6 +98,19 @@ export function ResultsPanel({ sessionId, refresh }: { sessionId: number; refres
           </li>
         ))}
       </ul>
+            {questions.data && questions.data.length > 0 && (
+        <>
+          <h2 className="text-lg font-semibold">Questions for a reviewer</h2>
+          {questions.data.map((item) => (
+            <div key={item.id} className="card space-y-1">
+              <p>⚑ {item.question}</p>
+              <p className="text-sm text-muted">
+                {item.response ? `Reviewer's decision: ${item.response}` : "Waiting for a reviewer"}
+              </p>
+            </div>
+          ))}
+        </>
+      )}
     </section>
   );
 }

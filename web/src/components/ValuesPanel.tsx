@@ -237,10 +237,10 @@ function Proposal({
         </div>
       ) : (
         <div className="flex gap-2">
-          <button type="button" className="btn btn-primary flex-1" disabled={disabled} onClick={() => onDecide("accept")}>
+          <button type="button" className="btn btn-primary flex-1" disabled={blocked} onClick={() => onDecide("accept", undefined, reason.trim())}>
             Accept
           </button>
-          <button type="button" className="btn flex-1" disabled={blocked} onClick={() => onDecide("accept", undefined, reason.trim())}>
+          <button type="button" className="btn flex-1" disabled={disabled} onClick={() => setEditing(true)}>
             Edit
           </button>
           <button type="button" className="btn flex-1" disabled={blocked} onClick={() => onDecide("reject", undefined, reason.trim())}>

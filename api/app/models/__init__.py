@@ -2,6 +2,7 @@ from .audit_log import AuditLog as AuditLog
 from .auth_session import AuthSession as AuthSession
 from .call_metric import CallMetric as CallMetric
 from .candidate import CandidateValue as CandidateValue
+from .escalation import Escalation as Escalation
 from .evidence import Evidence as Evidence
 from .message import Message as Message
 from .observation import Observation as Observation
