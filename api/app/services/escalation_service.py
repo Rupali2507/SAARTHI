@@ -22,7 +22,13 @@ def _open_one(session_id: int, question: str, db: Session) -> Escalation | None:
     return db.exec(query).first()
 
 
-def create(session_id: int, question: str, step_id: str | None, db: Session):
+def create(
+    session_id: int,
+    question: str,
+    step_id: str | None,
+    db: Session,
+    reason: str = REASON,
+):
     """Add one open escalation. Asking the same thing again does not add another."""
     existing = _open_one(session_id, question, db)
     if existing:
@@ -35,7 +41,7 @@ def create(session_id: int, question: str, step_id: str | None, db: Session):
         task_session_id=session_id,
         step_id=step_id,
         question=question,
-        reason=REASON,
+        reason=reason,
         evidence_ids=json.dumps(evidence),
     )
     db.add(item)

@@ -2,6 +2,28 @@
   "pack_id": "SERVICE_VISIT_001",
   "version": 2,
   "title": "Basic Equipment Service Visit",
+    "out_of_scope_topics": [
+    {
+      "id": "repair",
+      "label": "Repair or replacement advice",
+      "keywords": ["repair", "fix", "replace", "theek kar", "thik kar", "badal", "ठीक कर", "बदल"]
+    },
+    {
+      "id": "diagnosis",
+      "label": "Finding the cause of a fault",
+      "keywords": ["why is", "why does", "cause of", "kam kyu", "zyada kyu", "kharab", "कम क्यों", "ज़्यादा क्यों", "खराब"]
+    },
+    {
+      "id": "approval",
+      "label": "Approval or code questions",
+      "keywords": ["approve", "electrical code", "regulation", "pass the inspection", "pass inspection", "नियम"]
+    },
+    {
+      "id": "live_work",
+      "label": "Electrical work beyond this visit",
+      "keywords": ["bypass", "rewire", "jumper", "open the panel", "panel khol"]
+    }
+  ],
   "steps": [
     {
       "id": "step_1",

@@ -11,6 +11,9 @@ ASK_CONCLUSION = (
     r"|\b(safe|ok|okay|fine) (right|na)\W*$"
     r"|\bkya (main|mai|hum) .*(sakta|sakti|sakte) (hu|hun|hoon|hain|hai)\b"
     r"|\bchala (du|doon|dun)\b"
+    r"|\bchalu kar (sakta|sakti|sakte|du|doon|dun)\b"
+    r"|(चालू|इस्तेमाल) कर (सकता|सकती|सकते|दूँ|दूं)"
+    r"|\b(safe|theek|thik) hai na\b"
 )
 WHAT_IS_NEEDED = (
     r"\bwhat (is needed|do you need|should be done)\b"

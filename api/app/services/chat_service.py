@@ -9,6 +9,7 @@ from api.app.models import Message, Observation, TaskSession
 from api.app.schemas.message import ChatReply, MessageRead, MessageSend
 from api.app.schemas.task_session import FieldSet
 from api.app.services import (
+    boundary,
     escalation_service,
     evidence_service,
     llm,
@@ -267,10 +268,26 @@ def _correct(session_id: int, intent: str, text: str, db: Session):
     return say("corrected", prompt=_prompt(session_id, db)), [field.field_id]
 
 
+def _topic(session_id: int, text: str, db: Session) -> dict | None:
+    definition = evidence_service._definition(db.get(TaskSession, session_id), db)
+    return boundary.topic_for(text, definition)
+
+
+def _understand(session_id: int, text: str, db: Session) -> dict:
+    """A topic the pack rules out wins. Then the plain rules, then the model."""
+    if _topic(session_id, text, db):
+        return {"label": "ask_conclusion", "confidence": 0.9, "method": "rule"}
+    return llm.refine_intent(text, detect_intent(text), session_id, db)
+
+
 def _escalate(session_id: int, step, question: str, db: Session) -> str:
     """Decline, keep the question for a reviewer and repeat only recorded facts."""
     step_id = step.step_id if step else None
-    escalation_service.create(session_id, question, step_id, db)
+    topic = _topic(session_id, question, db)
+    reason = escalation_service.REASON
+    if topic:
+        reason = f"Outside this task: {topic['label']}"
+    escalation_service.create(session_id, question, step_id, db, reason)
     facts = [
         f"{_label(session_id, f, db)}: {f.value}" + (f" {f.unit}" if f.unit else "")
         for f in evidence_service.get_fields(session_id, db)
@@ -376,7 +393,7 @@ def send_message(session_id: int, data: MessageSend, db: Session) -> ChatReply:
     if answer:
         intent = {"label": answer, "confidence": 0.9, "method": "rule"}
     else:
-        intent = llm.refine_intent(text, detect_intent(text), session_id, db)
+        intent = _understand(session_id, text, db)
     lang = replies.current_language()
     step_id = step.step_id if step else None
     worker_message = _save(

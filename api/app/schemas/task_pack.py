@@ -55,6 +55,14 @@ class Terminology(BaseModel):
     unit: str | None = None
 
 
+class OutOfScopeTopic(BaseModel):
+    """A subject the copilot passes to a reviewer instead of discussing."""
+
+    id: str
+    label: str
+    keywords: list[str] = Field(min_length=1)
+
+
 class TaskPackSchema(BaseModel):
     pack_id: str
     version: int = Field(gt=0)
@@ -68,6 +76,7 @@ class TaskPackSchema(BaseModel):
     escalation_triggers: list[dict[str, Any]] = Field(default_factory=list)
     supplied_assets: list[SuppliedAsset] = Field(default_factory=list)
     terminology: list[Terminology] = Field(default_factory=list)
+    out_of_scope_topics: list[OutOfScopeTopic] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def validate_asset_steps(self):
