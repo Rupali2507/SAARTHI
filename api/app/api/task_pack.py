@@ -79,6 +79,8 @@ def list_task_packs(
 def start_upload_session(
     actor: Worker = Depends(current_worker), session: Session = Depends(get_session)
 ):
+    if not actor.is_demo:
+        raise HTTPException(status_code=403, detail="Your reviewer assigns tasks")
     from api.app.services.task_session_service import create_task_session
 
     pack = TaskPackSchema(

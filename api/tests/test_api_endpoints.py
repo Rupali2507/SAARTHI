@@ -72,7 +72,7 @@ def test_task_session_api(client):
     ] == [session_id]
 
 
-def test_task_upload_session_starts_empty_account_workflow(client):
+def test_a_new_worker_waits_for_an_assigned_task(client):
     response = client.post(
         "/auth/register",
         json={
@@ -82,11 +82,8 @@ def test_task_upload_session_starts_empty_account_workflow(client):
         },
     )
     assert response.status_code == 201
-    started = client.post("/task-packs/start-upload")
-    assert started.status_code == 200
-    detail = client.get(f"/task-sessions/{started.json()['id']}")
-    assert detail.status_code == 200
-    assert detail.json()["status"] == "created"
+    assert client.get("/task-packs/").json() == []
+    assert client.post("/task-packs/start-upload").status_code == 403
 
 
 def test_invalid_task_session_owner_is_forbidden(client):

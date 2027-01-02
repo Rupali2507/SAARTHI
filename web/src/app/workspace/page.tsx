@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { ReviewNote } from "@/components/ReviewNote";
 import { StatusBadge } from "@/components/StatusBadge";
 import { api, STATUS_LABELS, type AuthUser, type TaskPackSummary, type TaskSessionSummary } from "@/lib/api";
 import { useLoad } from "@/lib/use-load";
@@ -42,18 +43,6 @@ function Dashboard({ account }: { account: AuthUser }) {
   const mySessions = [...(sessions.data ?? [])].sort((a, b) => b.id - a.id);
   const unfinished = mySessions.find((item) => item.status !== "submitted");
 
-  async function startYourTask() {
-    setBusy(true);
-    setMessage("");
-    try {
-      const created = await api.post<{ id: number }>("/task-packs/start-upload");
-      router.push(`/task/${created.id}?upload=1`);
-    } catch (problem) {
-      setMessage((problem as Error).message);
-      setBusy(false);
-    }
-  }
-
   async function startTask(pack: TaskPackSummary) {
     setBusy(true);
     setMessage("");
@@ -83,21 +72,11 @@ function Dashboard({ account }: { account: AuthUser }) {
       <section aria-labelledby="packs-title" className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <h2 id="packs-title" className="text-lg font-semibold">Start a task</h2>
-          {(visiblePacks.length > 0 || mySessions.length > 0) && (
-            <button type="button" className="btn btn-primary" disabled={busy} onClick={startYourTask}>
-              {busy ? "Opening…" : "Upload a task list"}
-            </button>
-          )}
         </div>
 
         {packs.error && <p role="alert" className="text-danger">{packs.error}</p>}
         {!packs.loading && !packs.error && visiblePacks.length === 0 && (
-          <div className="card space-y-3">
-            <p className="text-muted">There are no tasks in your workspace yet.</p>
-            <button type="button" className="btn btn-primary" disabled={busy} onClick={startYourTask}>
-              {busy ? "Opening…" : "Start your task →"}
-            </button>
-          </div>
+          <p className="card text-muted">No task is assigned to you yet. Your reviewer will assign one.</p>
         )}
 
         <ul className="space-y-2">
@@ -119,7 +98,7 @@ function Dashboard({ account }: { account: AuthUser }) {
         <h2 id="sessions-title" className="text-lg font-semibold">Your tasks</h2>
         {sessions.error && <p role="alert" className="text-danger">{sessions.error}</p>}
         {!sessions.loading && !sessions.error && mySessions.length === 0 && (
-          <p className="card text-muted">Your first task will appear here after you upload a checklist.</p>
+          <p className="card text-muted">No activity yet.</p>
         )}
         {mySessions.length > 0 && (
           <div role="group" aria-label="Filter tasks" className="flex gap-2 overflow-x-auto">
@@ -148,6 +127,7 @@ function Dashboard({ account }: { account: AuthUser }) {
                   </div>
                   <StatusBadge status={item.status} />
                 </div>
+                <ReviewNote sessionId={item.id} />
                 <Link href={`/task/${item.id}`} className={`btn w-full ${item.status === "submitted" ? "" : "btn-primary"}`}>
                   {item.status === "submitted" ? "View task" : "Continue task →"}
                 </Link>
