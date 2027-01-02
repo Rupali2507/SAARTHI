@@ -6,8 +6,10 @@ from sqlmodel import Session
 
 from api.app.models import TaskPack, TaskSession
 from api.app.services import calculations, detectors, rules
+from api.app.services.escalation_service import list_for
 from api.app.services.evidence_service import get_fields
 from api.app.services.extraction_service import list_candidates
+from api.app.services.readiness import readiness
 from api.app.services.task_session_service import get_session_detail
 
 
@@ -28,7 +30,7 @@ def validate_session(session_id: int, db: Session) -> dict:
         item["evidence_ids"] = field.evidence_ids if field else []
 
     outcomes = (rules.PASS, rules.FAIL, rules.CANNOT_EVALUATE)
-    return {
+    report = {
         "summary": {
             outcome: sum(item["result"] == outcome for item in results)
             for outcome in outcomes
@@ -42,3 +44,6 @@ def validate_session(session_id: int, db: Session) -> dict:
             list(fields.values()), get_session_detail(session_id, db).steps
         ),
     }
+    questions = sum(item["status"] == "open" for item in list_for(session_id, db))
+    report["readiness"] = readiness(list(fields.values()), report, questions)
+    return report

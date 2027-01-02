@@ -4,6 +4,7 @@ import { useLoad } from "@/lib/use-load";
 import { useState } from "react";
 import { api, friendlyError } from "@/lib/api";
 type Validation = {
+  readiness: { status: string; confirmed_percent: number; note: string };
   summary: { pass: number; fail: number; cannot_evaluate: number };
   rules: {
     rule_id: string;
@@ -62,6 +63,11 @@ export function ResultsPanel({
 
   return (
     <section aria-label="Check results" className="space-y-3">
+      <div className="card space-y-1">
+        <p className="text-lg font-semibold">{data.readiness.status}</p>
+        <p>{data.readiness.confirmed_percent}% of required values confirmed</p>
+        <p className="text-sm text-muted">{data.readiness.note}</p>
+      </div>
       <h2 className="text-lg font-semibold">Rules</h2>
       {data.rules.length === 0 && <p className="text-muted">This task has no rules.</p>}
       {data.rules.map((rule) => (
