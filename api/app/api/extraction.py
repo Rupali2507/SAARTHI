@@ -63,3 +63,20 @@ def ask_gaps(
 ):
     """The copilot says in the chat what is left to check or still missing."""
     return _run(chat_service.ask_gaps, session_id, lang, session)
+
+
+class Resolution(BaseModel):
+    value: str
+    reason: str
+
+
+@router.post("/contradictions/{field_id}/resolve")
+def resolve_contradiction(
+    session_id: int,
+    field_id: str,
+    data: Resolution,
+    session: Session = Depends(get_session),
+):
+    return _run(
+        review_service.resolve, session_id, field_id, data.value, data.reason, session
+    )

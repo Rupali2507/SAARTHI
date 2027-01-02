@@ -12,7 +12,8 @@ def readiness(fields: list, report: dict, open_questions: int) -> dict:
     kinds = [item["kind"] for item in report["missing"]]
 
     issues = {
-        "contradictions": len(report["contradictions"]),
+        "contradictions": len(report["contradictions"])
+        + len(report.get("observations", [])),
         "unverified_values": sum(f.status == "unverified" for f in fields),
         "failed_rules": report["summary"]["fail"],
         "open_questions": open_questions,

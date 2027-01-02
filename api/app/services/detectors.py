@@ -4,6 +4,76 @@ Plain Python only. It reports both sides and never picks a winner.
 """
 
 import json
+import re
+
+# Which source to trust first: typed, then read from a picture, then heard, then model.
+SOURCE_RANK = {"form": 0, "note": 0, "photo": 1, "document": 1, "audio": 2}
+WATCHED = ("leak", "crack", "damage", "rust", "smoke")
+
+
+def suggest(sides: list[dict], types: dict) -> None:
+    """Mark the side with the most trusted source. A person still decides."""
+
+    def rank(side: dict) -> int:
+        if side["sources"] == ["llm"]:
+            return 3
+        return min(
+            (SOURCE_RANK.get(types.get(i), 3) for i in side["evidence_ids"]), default=3
+        )
+
+    best = min(sides, key=rank, default=None)
+    for side in sides:
+        side["suggested"] = side is best
+
+
+def denials(evidence: list) -> list[dict]:
+    """A worker says "no leak" and a photo description of that step shows one."""
+    found = []
+    for word in WATCHED:
+        no = rf"\bno (?:\w+ )?{word}|\b{word}\w* (?:nahi|नहीं)"
+        said, seen = {}, {}
+        for row in evidence:
+            if row.description:
+                data = json.loads(row.description)
+                text = " ".join([data.get("description", ""), *data.get("objects", [])])
+                if re.search(rf"\b{word}", text, re.IGNORECASE) and not re.search(
+                    no, text, re.IGNORECASE
+                ):
+                    seen[row.step_id] = {"evidence_id": row.id, "text": text}
+                continue
+            heard = json.loads(row.transcript).get("text", "") if row.transcript else ""
+            text = heard or row.content or ""
+            if re.search(no, text, re.IGNORECASE):
+                said[row.step_id] = {"evidence_id": row.id, "text": text}
+        for step_id in said.keys() & seen.keys():
+            found.append(
+                {
+                    "step_id": step_id,
+                    "word": word,
+                    "said": said[step_id],
+                    "seen": seen[step_id],
+                }
+            )
+    return found
+
+
+def unsupported_steps(
+    steps: list, evidence: list, fields: list, field_ids: dict
+) -> list:
+    """Steps marked done that nothing backs up."""
+    with_files = {row.step_id for row in evidence if row.capture_method != "pack"}
+    backed = {f.field_id for f in fields if f.evidence_ids}
+    return [
+        {
+            "kind": "no_evidence",
+            "id": s.step_id,
+            "detail": "Marked done with no evidence",
+        }
+        for s in steps
+        if s.state == "captured"
+        and s.step_id not in with_files
+        and not backed & set(field_ids.get(s.step_id, []))
+    ]
 
 
 def _same(field_type: str, value: str):

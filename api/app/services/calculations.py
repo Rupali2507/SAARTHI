@@ -7,6 +7,7 @@ The formula is parsed, never executed with eval: only numbers, the named inputs,
 import ast
 import math
 import operator
+from datetime import date
 
 MAX_FORMULA_LENGTH = 200
 
@@ -50,14 +51,58 @@ def compute(formula: str, names: dict[str, float]) -> float | None:
     return result if math.isfinite(result) else None
 
 
-def run(calculations: list[dict], values: dict) -> list[dict]:
+# unit -> (kind, size in the base unit)
+UNITS = {
+    "v": ("volt", 1),
+    "mv": ("volt", 0.001),
+    "kv": ("volt", 1000),
+    "bar": ("pressure", 1),
+    "kpa": ("pressure", 0.01),
+    "psi": ("pressure", 0.0689476),
+    "m": ("length", 1),
+    "cm": ("length", 0.01),
+    "mm": ("length", 0.001),
+    "kg": ("mass", 1),
+    "g": ("mass", 0.001),
+    "s": ("time", 1),
+    "min": ("time", 60),
+    "h": ("time", 3600),
+}
+
+
+def convert(number: float, source: str | None, target: str | None) -> float:
+    """ValueError when the two units cannot be converted."""
+    if not target or source == target:
+        return number
+    first, second = UNITS.get((source or "").lower()), UNITS.get(target.lower())
+    if not first or not second or first[0] != second[0]:
+        raise ValueError("These units cannot be converted")
+    return number * first[1] / second[1]
+
+
+def _input(value, field: dict, unit: str | None) -> float:
+    if field.get("type") == "date":  # dates become day numbers, so spans subtract
+        return float(date.fromisoformat(str(value)).toordinal())
+    return convert(float(value), field.get("unit"), unit)
+
+
+def run(
+    calculations: list[dict], values: dict, fields: dict | None = None
+) -> list[dict]:
     """One result per calculation. `values` maps field id to the current value."""
     results = []
     for item in calculations:
         inputs = item.get("inputs", {})
         used = {name: values.get(field_id) for name, field_id in inputs.items()}
         try:
-            names = {name: float(value) for name, value in used.items()}
+            names = {
+                name: _input(
+                    value,
+                    (fields or {}).get(inputs[name], {}),
+                    item.get("input_units", {}).get(name),
+                )
+                for name, value in used.items()
+            }
         except (TypeError, ValueError):  # a value is missing or is not a number
             names = None
         result = None if names is None else compute(item.get("formula"), names)

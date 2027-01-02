@@ -120,3 +120,56 @@ def gaps(session_id: int, lang: str, db: Session) -> list[dict]:
             }
         )
     return result
+
+
+def resolve(
+    session_id: int, field_id: str, value: str, reason: str, db: Session
+) -> dict:
+    """Settle two differing values: keep one, reject the rest, record why."""
+    task_session = evidence_service._open_session(session_id, db)
+    reason = reason.strip()
+    if len(reason) < 3:
+        raise MoveError(
+            422, "reason_required", "Please give a reason (at least 3 characters)."
+        )
+    field = next(
+        (
+            f
+            for f in evidence_service.get_fields(session_id, db)
+            if f.field_id == field_id
+        ),
+        None,
+    )
+    if not field:
+        raise ValueError("Field not found")
+    pending = [
+        row
+        for row in extraction_service.list_candidates(session_id, db)
+        if row["field_id"] == field_id and row["status"] == "pending"
+    ]
+    keeps_record = field.value is not None and detectors.same_value(
+        field.type, field.value, value
+    )
+    if not keeps_record:
+        match = next(
+            (r for r in pending if detectors.same_value(field.type, r["value"], value)),
+            None,
+        )
+        if not match:
+            raise MoveError(422, "invalid_value", "That value has no evidence")
+        decide(session_id, match["id"], "accept", None, db, reason)
+    for row in pending:
+        candidate = db.get(CandidateValue, row["id"])
+        if candidate.status == "pending":
+            same = detectors.same_value(field.type, candidate.value, value)
+            candidate.status = "accepted" if same else "rejected"
+            db.add(candidate)
+    add_audit_log(
+        db,
+        session_id,
+        "contradiction_resolved",
+        f"{field_id} = {value} ({reason})",
+        actor=f"worker:{task_session.worker_id}",
+    )
+    db.commit()
+    return {"field_id": field_id, "value": value}

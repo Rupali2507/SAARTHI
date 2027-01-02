@@ -16,6 +16,7 @@ import { useText } from "@/lib/text";
 import { updateSettings, useSettings } from "@/lib/settings";
 import { PhotoCapture } from "@/components/PhotoCapture";
 import { ResultsPanel } from "@/components/ResultsPanel";
+import { ContradictionPrompt } from "@/components/ContradictionPrompt";
 import { ValuesPanel } from "@/components/ValuesPanel";
 
 function checklistLabel(instruction: string) {
@@ -236,7 +237,12 @@ export function TaskRunner({
             setMessage("");
             afterChange();
           }}
-          finish={finish}
+          finish={
+            <>
+              <ContradictionPrompt sessionId={data.id} refresh={refresh} closed={closed} onChanged={afterChange} />
+              {finish}
+            </>
+          }
           capture={!closed && canUpload ? (
             <PhotoCapture key={step.step_id} sessionId={data.id} step={step}
               closed={closed} onChanged={afterChange} refresh={refresh} />

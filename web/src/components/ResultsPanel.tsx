@@ -44,6 +44,7 @@ const MISSING_KIND: Record<string, string> = {
   field: "Value needed",
   photo: "Photo needed",
   waived: "Photo not captured",
+  no_evidence: "No evidence",
   unconfirmed: "Confirmation needed",
   not_observed: "Not observed",
   skipped_step: "Step skipped",
