@@ -78,6 +78,23 @@ export default function ReviewerDashboard() {
           ))}
         </section>
       )}
+
+      <section aria-labelledby="workers-title" className="space-y-2">
+        <h2 id="workers-title" className="text-lg font-semibold">Field workers</h2>
+        <ul className="grid gap-2 md:grid-cols-2">
+          {(workers.data ?? [])
+            .filter((w) => w.role === "worker")
+            .map((w) => (
+              <li key={w.id}>
+                <Link href={`/reviewer/workers/${w.id}`} className="card flex justify-between gap-3">
+                  <span className="font-semibold">{w.name}</span>
+                  <span className="text-muted">{w.phone}</span>
+                </Link>
+              </li>
+            ))}
+        </ul>
+      </section>
+
       <section aria-labelledby="review-queue-title" className="space-y-3">
       <h2 id="review-queue-title" className="text-lg font-semibold">Review queue</h2>
       <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-2">

@@ -128,6 +128,7 @@ def authorize_request(
             request.method != "GET"
             and path not in reviewer_write_paths
             and not answering
+            and not path.startswith("/reviewer/")  # each checks the role itself
         ):
             raise HTTPException(
                 status_code=403,

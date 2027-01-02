@@ -9,6 +9,8 @@ from api.app.api.chat import router as chat_router
 from api.app.api.evidence import router as evidence_router
 from api.app.api.extraction import router as extraction_router
 from api.app.api.media import router as media_router
+from api.app.api.reviewer import router as reviewer_router
+from api.app.api.reviewer import shared as reviewer_shared_router
 from api.app.api.task_pack import router as task_pack_router
 from api.app.api.task_session import router as task_session_router
 from api.app.api.worker import router as worker_router
@@ -46,6 +48,8 @@ app.middleware("http")(time_every_request)
 app.include_router(auth_router)
 access_guard = [Depends(authorize_request)]
 app.include_router(worker_router, dependencies=access_guard)
+app.include_router(reviewer_router, dependencies=access_guard)
+app.include_router(reviewer_shared_router, dependencies=access_guard)
 app.include_router(task_pack_router, dependencies=access_guard)
 app.include_router(task_session_router, dependencies=access_guard)
 app.include_router(evidence_router, dependencies=access_guard)
