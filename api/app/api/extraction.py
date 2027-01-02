@@ -80,3 +80,25 @@ def resolve_contradiction(
     return _run(
         review_service.resolve, session_id, field_id, data.value, data.reason, session
     )
+
+
+class ObservationResolution(BaseModel):
+    key: str
+    keep: Literal["said", "seen"]
+    reason: str
+
+
+@router.post("/observation-conflicts/resolve")
+def resolve_observation_conflict(
+    session_id: int,
+    data: ObservationResolution,
+    session: Session = Depends(get_session),
+):
+    return _run(
+        review_service.resolve_observation,
+        session_id,
+        data.key,
+        data.keep,
+        data.reason,
+        session,
+    )

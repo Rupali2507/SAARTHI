@@ -89,6 +89,43 @@ def _check(rule: dict, values: dict, photographed: set) -> bool | None:
     return _compare(operator, value, rule.get("value"))
 
 
+WORDING = {
+    "required": "{field} must be recorded",
+    "requires_photo": "{field} needs a photo",
+    "equals": "{field} must be {value}",
+    "one_of": "{field} must be one of: {value}",
+    "between": "{field} must be between {value}",
+    "less_than": "{field} must be less than {value}",
+    "greater_than": "{field} must be more than {value}",
+    "at_most": "{field} must be at most {value}",
+    "at_least": "{field} must be at least {value}",
+    "regex": "{field} must match the pattern {value}",
+    "cross_field": "{field} must not be more than {other}",
+    "date_order": "{field} must not be after {other}",
+}
+
+
+def describe(rule: dict, fields: dict) -> str:
+    """The rule in plain words, for the results panel."""
+
+    def name(key):
+        field = fields.get(key)
+        return field.label if field else key
+
+    operator, value = rule.get("operator"), rule.get("value")
+    if isinstance(value, list):
+        joiner = " and " if operator == "between" else ", "
+        value = joiner.join(str(item) for item in value)
+    field = fields.get(rule.get("field"))
+    unit = getattr(field, "unit", None)
+    if unit and operator not in ("regex", "one_of"):
+        value = f"{value} {unit}"
+    wording = WORDING.get(operator, "{field}: rule " + str(operator))
+    return wording.format(
+        field=name(rule.get("field")), value=value, other=name(rule.get("other"))
+    )
+
+
 def evaluate(
     rules: list[dict], values: dict, photographed: set | None = None
 ) -> list[dict]:

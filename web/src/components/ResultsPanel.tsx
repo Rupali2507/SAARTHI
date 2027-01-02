@@ -1,5 +1,8 @@
 "use client";
 
+import { ObservationConflict, type SaidSeen } from "@/components/ObservationConflict";
+import { SourceChip } from "@/components/SourceChip";
+import type { EvidenceRow } from "@/lib/phase5";
 import { useLoad } from "@/lib/use-load";
 import { useState } from "react";
 import { api, friendlyError } from "@/lib/api";
@@ -14,8 +17,10 @@ type Validation = {
     message: string | null;
     description: string | null;
     evidence_ids: number[];
+    inputs: { field_id: string; label: string; value: string | null }[];
   }[];
-  unreadable: { evidence_id: number; step_id: string | null; reason: string; retaken: boolean }[];
+  observations: SaidSeen[];
+  unreadable: { evidence_id: number; step_id: string | null; reason: string; retaken: boolean; labels: string[] }[];
   calculations: {
     calculation_id: string;
     label: string;
@@ -61,7 +66,10 @@ export function ResultsPanel({
   isReviewer?: boolean;
 }) {
   const questions = useLoad<Escalation[]>(`/task-sessions/${sessionId}/escalations?r=${refresh}`);
-  const { data, error } = useLoad<Validation>(`/task-sessions/${sessionId}/validation?r=${refresh}`);
+  const [version, setVersion] = useState(0);
+  const { data, error } = useLoad<Validation>(`/task-sessions/${sessionId}/validation?r=${refresh}.${version}`);
+  const evidence = useLoad<EvidenceRow[]>(`/task-sessions/${sessionId}/evidence?r=${refresh}`);
+  const rows = new Map((evidence.data ?? []).map((row) => [row.id, row]));
 
   if (error) return <p role="alert" className="text-danger">{error}</p>;
   if (!data) return <p className="text-muted">Checking…</p>;
@@ -78,15 +86,21 @@ export function ResultsPanel({
       {data.rules.map((rule) => (
         <div key={rule.rule_id} className="card space-y-1">
           <div className="flex items-start justify-between gap-2">
-            <span>{rule.label}: {rule.value ?? "no value"}</span>
+            <span>{rule.description}</span>
             <span className={`badge whitespace-nowrap ${LOOK[rule.result].tone}`}>
               {LOOK[rule.result].symbol} {LOOK[rule.result].label}
             </span>
           </div>
-          {rule.description && <p className="text-sm">{rule.description}</p>}
-          {rule.evidence_ids.length > 0 && (
-            <p className="text-sm text-muted">Evidence #{rule.evidence_ids.join(", #")}</p>
-          )}
+          <p className="text-sm">
+            {rule.inputs.map((i) => `${i.label}: ${i.value ?? "no value"}`).join(" · ")}
+          </p>
+          {rule.message && <p className="text-sm text-danger">{rule.message}</p>}
+          <p className="font-mono text-xs text-muted">{rule.rule_id}</p>
+          <div className="flex flex-wrap gap-2">
+            {rule.evidence_ids.map((id) => (
+              <SourceChip key={id} evidenceId={id} evidence={rows.get(id)} />
+            ))}
+          </div>
         </div>
       ))}
 
@@ -113,11 +127,19 @@ export function ResultsPanel({
         </div>
       ))}
 
+      {data.observations.length > 0 && <h2 className="text-lg font-semibold">Notes and photos that differ</h2>}
+      {data.observations.map((item) => (
+        <div key={item.key} className="card space-y-2">
+          <ObservationConflict sessionId={sessionId} item={item} closed={isReviewer}
+            onChanged={() => setVersion((n) => n + 1)} />
+        </div>
+      ))}
+
       {data.unreadable.length > 0 && <h2 className="text-lg font-semibold">Unreadable evidence</h2>}
       <ul className="space-y-1">
         {data.unreadable.map((item) => (
           <li key={item.evidence_id}>
-            <strong>#{item.evidence_id}:</strong> {item.reason}
+            <strong>{item.labels.join(", ") || item.step_id || "Evidence"} (#{item.evidence_id}):</strong> {item.reason}
             {item.retaken && <span className="text-muted"> (a later capture was accepted)</span>}
           </li>
         ))}

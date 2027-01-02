@@ -15,6 +15,7 @@ from api.app.models import (
 )
 from api.app.schemas.evidence import EvidenceRead, NoteCreate, ObservationRead
 from api.app.schemas.task_session import FieldRead, FieldSet
+from api.app.services import conflicts, rule_runner
 from api.app.services.step_rules import MoveError
 from api.app.services.task_session_service import add_audit_log
 
@@ -170,10 +171,18 @@ def get_fields(session_id: int, db: Session) -> list[FieldRead]:
         Observation.superseded == False,
     )
     current = {row.field_id: row for row in db.exec(query).all()}
-    return [
+    definition = _definition(task_session, db)
+    fields = [
         _field_read(field, current.get(field["id"]), db)
-        for field in _definition(task_session, db).get("fields", [])
+        for field in definition.get("fields", [])
     ]
+    differ = {
+        item["field_id"] for item in conflicts.find(session_id, fields, definition, db)
+    }
+    for field in fields:
+        if field.field_id in differ and field.status != "not_observed":
+            field.status = "conflicting"
+    return fields
 
 
 def set_field(
@@ -237,7 +246,8 @@ def set_field(
         step_id=_step_for_field(definition, field_id),
     )
     db.commit()
-    return _field_read(field, observation, db)
+    rule_runner.rerun(session_id, {field_id}, db)
+    return next(f for f in get_fields(session_id, db) if f.field_id == field_id)
 
 
 def mark_not_observed(
@@ -257,7 +267,7 @@ def mark_not_observed(
     # Read the old value first, so the audit entry can show what was replaced.
     before = history[0].value if history and history[0].value else "no value"
 
-    observation = _add_version(
+    _add_version(
         db,
         task_session,
         definition,
@@ -278,7 +288,8 @@ def mark_not_observed(
         step_id=_step_for_field(definition, field_id),
     )
     db.commit()
-    return _field_read(field, observation, db)
+    rule_runner.rerun(session_id, {field_id}, db)
+    return next(f for f in get_fields(session_id, db) if f.field_id == field_id)
 
 
 def get_history(session_id: int, field_id: str, db: Session) -> list[ObservationRead]:

@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import { ObservationConflict, type SaidSeen } from "@/components/ObservationConflict";
 import { api, friendlyError } from "@/lib/api";
 import { useLoad } from "@/lib/use-load";
 
 type Report = {
   contradictions: { field_id: string; label: string; sides: { value: string; evidence_ids: number[]; suggested: boolean }[] }[];
-  observations: { step_id: string; word: string; said: { evidence_id: number }; seen: { evidence_id: number } }[];
+  observations: SaidSeen[];
 };
 
 /** SAARTHI asks the worker to settle values that disagree. */
@@ -33,10 +34,7 @@ export function ContradictionPrompt({ sessionId, refresh, closed, onChanged }: {
   return (
     <div role="alert" className="card space-y-2">
       {seen && (
-        <p>
-          You said there is no {seen.word} (evidence #{seen.said.evidence_id}), but a photo suggests one (evidence #{seen.seen.evidence_id}).
-          Please check and take a new photo or note.
-        </p>
+        <ObservationConflict key={seen.key} sessionId={sessionId} item={seen} closed={closed} onChanged={onChanged} />
       )}
       {item && (
         <>

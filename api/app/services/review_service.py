@@ -4,7 +4,13 @@ from sqlmodel import Session, select
 
 from api.app.models import CandidateValue, Evidence
 from api.app.schemas.task_session import FieldSet
-from api.app.services import detectors, evidence_service, extraction_service, replies
+from api.app.services import (
+    conflicts,
+    detectors,
+    evidence_service,
+    extraction_service,
+    replies,
+)
 from api.app.services.step_rules import MoveError
 from api.app.services.task_session_service import add_audit_log
 
@@ -147,23 +153,24 @@ def resolve(
         for row in extraction_service.list_candidates(session_id, db)
         if row["field_id"] == field_id and row["status"] == "pending"
     ]
-    keeps_record = field.value is not None and detectors.same_value(
-        field.type, field.value, value
+    definition = evidence_service._definition(task_session, db)
+    sides = next(
+        (item["sides"] for item in conflicts.find(session_id, [field], definition, db)),
+        [],
     )
-    if not keeps_record:
-        match = next(
-            (r for r in pending if detectors.same_value(field.type, r["value"], value)),
-            None,
-        )
-        if not match:
-            raise MoveError(422, "invalid_value", "That value has no evidence")
-        decide(session_id, match["id"], "accept", None, db, reason)
+    offered = [side["value"] for side in sides] + [field.value]
+    if not any(
+        v is not None and detectors.same_value(field.type, v, value) for v in offered
+    ):
+        raise MoveError(422, "invalid_value", "That value has no evidence")
     for row in pending:
         candidate = db.get(CandidateValue, row["id"])
-        if candidate.status == "pending":
-            same = detectors.same_value(field.type, candidate.value, value)
-            candidate.status = "accepted" if same else "rejected"
-            db.add(candidate)
+        same = detectors.same_value(field.type, candidate.value, value)
+        candidate.status = "accepted" if same else "rejected"
+        db.add(candidate)
+    # A new version marks the conflict as settled. The earlier readings stay in history.
+    data = FieldSet(value=value, source_type="manual", source_ref=f"resolved: {reason}")
+    evidence_service.set_field(session_id, field_id, data, db)
     add_audit_log(
         db,
         session_id,
@@ -173,3 +180,31 @@ def resolve(
     )
     db.commit()
     return {"field_id": field_id, "value": value}
+
+
+def resolve_observation(
+    session_id: int, key: str, keep: str, reason: str, db: Session
+) -> dict:
+    """Settle "you said no leak, the photo suggests one": keep one side, record why."""
+    task_session = evidence_service._open_session(session_id, db)
+    reason = reason.strip()
+    if len(reason) < 3:
+        raise MoveError(
+            422, "reason_required", "Please give a reason (at least 3 characters)."
+        )
+    item = next(
+        (i for i in conflicts.open_observations(session_id, db) if i["key"] == key),
+        None,
+    )
+    if not item:
+        raise ValueError("Conflict not found")
+    add_audit_log(
+        db,
+        session_id,
+        conflicts.OBSERVATION_RESOLVED,
+        f"{key} | kept what was {keep} ({reason})",
+        actor=f"worker:{task_session.worker_id}",
+        step_id=item["step_id"],
+    )
+    db.commit()
+    return {"key": key, "kept": keep}

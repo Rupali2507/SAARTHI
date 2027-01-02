@@ -97,6 +97,7 @@ function HeaderContent() {
         </Link>
 
         <div className="flex flex-wrap items-center gap-2">
+          {!pathname.startsWith("/reviewer") && <>
           <label className="sr-only" htmlFor="language">
             Language
           </label>
@@ -115,9 +116,11 @@ function HeaderContent() {
             <option value="en">English</option>
             <option value="hi">हिन्दी</option>
           </select>
+          </>}
 
           <ThemeSwitcher />
 
+          {!pathname.startsWith("/reviewer") && <>
           <button
             type="button"
             className="site-control btn"
@@ -137,6 +140,7 @@ function HeaderContent() {
           >
             Contrast
           </button>
+          </>}
 
           <button
             type="button"

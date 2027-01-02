@@ -5,9 +5,13 @@ Plain Python only. It reports both sides and never picks a winner.
 
 import json
 import re
+from datetime import datetime
 
-# Which source to trust first: typed, then read from a picture, then heard, then model.
-SOURCE_RANK = {"form": 0, "note": 0, "photo": 1, "document": 1, "audio": 2}
+# Which source to suggest first: confirmed typed values, then text read clearly from a
+# picture, then what was heard, then unclear picture text, then the model.
+TYPED, CLEAR_OCR, HEARD, UNCLEAR_OCR, MODEL = range(5)
+HIGH_CONFIDENCE = 0.8
+DATE_FORMATS = ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y", "%d %B %Y", "%d %b %Y")
 WATCHED = ("leak", "crack", "damage", "rust", "smoke")
 
 
@@ -16,10 +20,16 @@ def suggest(sides: list[dict], types: dict) -> None:
 
     def rank(side: dict) -> int:
         if side["sources"] == ["llm"]:
-            return 3
-        return min(
-            (SOURCE_RANK.get(types.get(i), 3) for i in side["evidence_ids"]), default=3
-        )
+            return MODEL
+        if "manual" in side["sources"]:
+            return TYPED
+        kinds = {types.get(i) for i in side["evidence_ids"]}
+        if kinds & {"photo", "document"}:
+            sure = (side.get("confidence") or 0) >= HIGH_CONFIDENCE
+            return CLEAR_OCR if sure else UNCLEAR_OCR
+        if "audio" in kinds:
+            return HEARD
+        return TYPED if kinds & {"form", "note"} else MODEL
 
     best = min(sides, key=rank, default=None)
     for side in sides:
@@ -84,6 +94,12 @@ def _same(field_type: str, value: str):
             return float(text)
         except ValueError:
             return text
+    if field_type == "date":  # 12/03/2026 and 2026-03-12 are the same day
+        for form in DATE_FORMATS:
+            try:
+                return datetime.strptime(text, form).date().isoformat()
+            except ValueError:
+                continue
     return text
 
 
@@ -91,7 +107,14 @@ def same_value(field_type: str, first: str, second: str) -> bool:
     return _same(field_type, first) == _same(field_type, second)
 
 
-def _add_side(sides: dict, field_type: str, value, evidence_ids: list, source: str):
+def _add_side(
+    sides: dict,
+    field_type: str,
+    value,
+    evidence_ids: list,
+    source: str,
+    confidence: float | None = None,
+):
     """Group equal values together, keeping every source of each."""
     side = sides.setdefault(
         _same(field_type, value),
@@ -100,6 +123,8 @@ def _add_side(sides: dict, field_type: str, value, evidence_ids: list, source: s
     side["evidence_ids"] += [i for i in evidence_ids if i not in side["evidence_ids"]]
     if source not in side["sources"]:
         side["sources"].append(source)
+    if confidence is not None:
+        side["confidence"] = max(confidence, side.get("confidence") or 0)
 
 
 def unreadable(evidence: list, field_ids: dict) -> list[dict]:
@@ -134,15 +159,26 @@ def unreadable(evidence: list, field_ids: dict) -> list[dict]:
 
 
 def contradictions(
-    fields: list, candidates: list[dict], tolerances: dict | None = None
+    fields: list,
+    candidates: list[dict],
+    tolerances: dict | None = None,
+    readings: dict | None = None,  # field id -> earlier values nobody has settled
 ) -> list[dict]:
-    """Fields whose recorded value and undecided findings do not all agree."""
+    """Fields whose readings and undecided findings do not all agree."""
     found = []
     for field in fields:
         sides: dict = {}
         if field.value is not None:
             _add_side(
                 sides, field.type, field.value, field.evidence_ids, field.source_type
+            )
+        for earlier in (readings or {}).get(field.field_id, []):
+            _add_side(
+                sides,
+                field.type,
+                earlier["value"],
+                earlier["evidence_ids"],
+                earlier["source"],
             )
         for item in candidates:
             if item["field_id"] == field.field_id and item["status"] == "pending":
@@ -152,6 +188,7 @@ def contradictions(
                     item["value"],
                     [item["evidence_id"]],
                     item["extractor"],
+                    item.get("confidence"),
                 )
 
         # Numbers closer than the pack's tolerance agree.

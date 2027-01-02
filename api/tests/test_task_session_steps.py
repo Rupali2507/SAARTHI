@@ -192,7 +192,7 @@ def test_the_audit_chain_stays_valid_through_a_whole_session(client, new_session
     client.post(f"/task-sessions/{sid}/submit")
 
     result = client.get(f"/task-sessions/{sid}/audit/verify").json()
-    assert result == {"valid": True, "entries": 14, "broken_at": None}
+    assert result == {"valid": True, "entries": 16, "broken_at": None}
 
     timeline = client.get(f"/task-sessions/{sid}/timeline").json()
     assert timeline[0]["actor"] == f"worker:{new_session['worker_id']}"

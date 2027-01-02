@@ -63,6 +63,22 @@ class OutOfScopeTopic(BaseModel):
     keywords: list[str] = Field(min_length=1)
 
 
+RULE_OPERATORS = {
+    "required",
+    "requires_photo",
+    "equals",
+    "one_of",
+    "between",
+    "less_than",
+    "greater_than",
+    "at_most",
+    "at_least",
+    "regex",
+    "cross_field",
+    "date_order",
+}
+
+
 class TaskPackSchema(BaseModel):
     pack_id: str
     version: int = Field(gt=0)
@@ -77,6 +93,33 @@ class TaskPackSchema(BaseModel):
     supplied_assets: list[SuppliedAsset] = Field(default_factory=list)
     terminology: list[Terminology] = Field(default_factory=list)
     out_of_scope_topics: list[OutOfScopeTopic] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_rule_references(self):
+        """A typo in a rule would otherwise only show up later as "cannot check"."""
+        known = {field.id for field in self.fields}
+        for rule in self.validation_rules:
+            name = rule.get("id")
+            if not name:
+                raise ValueError("Every validation rule needs an id")
+            if rule.get("operator") not in RULE_OPERATORS:
+                raise ValueError(
+                    f"Rule '{name}' has unknown operator '{rule.get('operator')}'"
+                )
+            used = [rule.get("field")]
+            if rule.get("operator") in ("cross_field", "date_order"):
+                used.append(rule.get("other"))
+            for field_id in used:
+                if field_id not in known:
+                    raise ValueError(f"Rule '{name}' uses unknown field '{field_id}'")
+        for item in self.calculations:
+            for field_id in item.get("inputs", {}).values():
+                if field_id not in known:
+                    raise ValueError(
+                        f"Calculation '{item.get('id')}' uses unknown field "
+                        f"'{field_id}'"
+                    )
+        return self
 
     @model_validator(mode="after")
     def validate_asset_steps(self):

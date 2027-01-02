@@ -38,6 +38,18 @@ flowchart LR
 
 Worker, TaskPack, TaskSession, StepStatus, Observation, Evidence, Region, Message, AuditLog and CallMetric.
 
+## Rules, calculations and conflicts
+
+- Rules and calculations come from the task pack. No model takes part.
+- When a value or a required photo changes, only the rules and calculations that use it
+  are run again (`rule_runner.py`). New results go into the audit log with their inputs.
+- Two different readings of one field are a conflict until the worker settles it: by saying
+  "that was wrong", by deciding on a finding with a reason, or by resolving the conflict.
+  The field shows `conflicting` meanwhile, and every earlier value stays in history.
+- The suggested side follows this order: typed and confirmed, text read from a picture
+  with confidence of 0.8 or more, voice, less certain picture text, then the model.
+  It is only a suggestion; the worker decides.
+
 ## Voice flow
 
 1. The browser records audio and uploads it as evidence.

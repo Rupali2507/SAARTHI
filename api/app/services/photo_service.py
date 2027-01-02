@@ -10,7 +10,7 @@ import numpy as np
 from PIL import Image, ImageOps, UnidentifiedImageError
 from sqlmodel import Session, select
 
-from api.app.models import Evidence
+from api.app.models import Evidence, TaskSession
 from api.app.schemas.evidence import EvidenceRead
 from api.app.services import (
     audio_service,
@@ -18,6 +18,7 @@ from api.app.services import (
     photo_quality,
     photo_requirements,
 )
+from api.app.services.rule_runner import rerun
 from api.app.services.step_rules import MoveError
 from api.app.services.task_session_service import add_audit_log
 
@@ -180,8 +181,17 @@ def save_photo(
             step_id=step_id,
         )
     db.commit()
+    _rerun_step(session_id, step_id, db)
     db.refresh(evidence)
     return EvidenceRead(**evidence.model_dump())
+
+
+def _rerun_step(session_id: int, step_id: str | None, db: Session) -> None:
+    """A new photo can change the "requires photo" rules of that step's fields."""
+    definition = evidence_service._definition(db.get(TaskSession, session_id), db)
+    step = next((s for s in definition["steps"] if s["id"] == step_id), None)
+    if step:
+        rerun(session_id, set(step.get("field_ids", [])), db)
 
 
 def report_unavailable(
@@ -243,5 +253,6 @@ def report_unavailable(
         step_id=step_id,
     )
     db.commit()
+    _rerun_step(session_id, step_id, db)
     db.refresh(evidence)
     return EvidenceRead(**evidence.model_dump())

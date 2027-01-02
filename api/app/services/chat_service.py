@@ -120,7 +120,8 @@ def _apply_answer(session_id: int, step, answer: str, pending: dict, db: Session
     data = FieldSet(
         value=pending["value"],
         source_type="voice",
-        source_ref=f"evidence {pending['evidence_id']}",
+        source_ref=("correction, " if pending.get("correction") else "")
+        + f"evidence {pending['evidence_id']}",
     )
     evidence_service.set_field(
         session_id, field_id, data, db, audio_id=pending["evidence_id"]
@@ -262,7 +263,7 @@ def _correct(session_id: int, intent: str, text: str, db: Session):
                 return f"{ask} {problem}", []
         elif intent == "correction":  # the new text comes in the next message
             return ask, []
-        data = FieldSet(value=value, source_type="manual")
+        data = FieldSet(value=value, source_type="manual", source_ref="correction")
         evidence_service.set_field(session_id, field.field_id, data, db)
 
     return say("corrected", prompt=_prompt(session_id, db)), [field.field_id]
@@ -441,7 +442,8 @@ def _read_back(session_id: int, step, intent: str, heard: str, db: Session):
         return _prompt(session_id, db), None
 
     fields = evidence_service.get_fields(session_id, db)
-    if intent == "correction" or _correcting(session_id, db):
+    correcting = intent == "correction" or _correcting(session_id, db)
+    if correcting:
         query = (
             select(Observation)
             .where(Observation.task_session_id == session_id)
@@ -467,7 +469,10 @@ def _read_back(session_id: int, step, intent: str, heard: str, db: Session):
         return say("correct_ask", label=label), None
     unit = f" {field.unit}" if field.unit else ""
     reply = say("read_back", label=label, value=value, unit=unit)
-    return reply, {"field_id": field.field_id, "value": value}
+    question = {"field_id": field.field_id, "value": value}
+    if correcting:
+        question["correction"] = True
+    return reply, question
 
 
 def send_voice(

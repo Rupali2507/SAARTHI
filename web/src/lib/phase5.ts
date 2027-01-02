@@ -76,7 +76,7 @@ export function boardStatus(field: FieldRead, found: Candidate[]): BoardStatus {
   const same = (value: string) => value.trim().toLowerCase();
   const values = new Set(found.filter((c) => c.status === "pending").map((c) => same(c.value)));
   if (field.value !== null) values.add(same(field.value));
-  if (values.size > 1) return "conflicting";
+  if (field.status === "conflicting" || values.size > 1) return "conflicting";
   if (field.value !== null) return field.status === "confirmed" ? "confirmed" : "unverified";
   return found.some((c) => c.status === "pending") ? "unverified" : "missing";
 }
