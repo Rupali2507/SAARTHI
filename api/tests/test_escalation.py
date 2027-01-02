@@ -1,5 +1,7 @@
 import pytest
 
+from api.tests.conftest import make_current_reviewer
+
 
 def ask(client, session_id, text):
     response = client.post(f"/task-sessions/{session_id}/messages", json={"text": text})
@@ -41,3 +43,31 @@ def test_asking_twice_keeps_one_record(client, new_session):
     ask(client, new_session["id"], "Is this safe to use?")
 
     assert len(escalations(client, new_session["id"])) == 1
+
+
+def ask_and_get_url(client, session_id):
+    ask(client, session_id, "Is this safe to use?")
+    item = escalations(client, session_id)[0]
+    return f"/task-sessions/{session_id}/escalations/{item['id']}/reply"
+
+
+def test_a_worker_cannot_answer_their_own_question(client, new_session):
+    url = ask_and_get_url(client, new_session["id"])
+
+    assert client.post(url, json={"response": "fine"}).status_code == 403
+    assert client.get("/task-sessions/escalations/open").status_code == 403
+
+
+def test_a_reviewer_reply_is_stored_and_logged(client, new_session):
+    session_id = new_session["id"]
+    url = ask_and_get_url(client, session_id)
+    make_current_reviewer(client)
+    assert len(client.get("/task-sessions/escalations/open").json()) == 1
+
+    response = client.post(url, json={"response": "Do not use it. I will visit."})
+
+    assert response.json()["status"] == "answered"
+    assert client.get("/task-sessions/escalations/open").json() == []
+    log = client.get(f"/task-sessions/{session_id}/timeline").json()
+    assert any(row["event_type"] == "escalation_answered" for row in log)
+    assert client.post(url, json={"response": "again"}).status_code == 409

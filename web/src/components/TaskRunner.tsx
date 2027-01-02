@@ -248,7 +248,7 @@ export function TaskRunner({
             <ValuesPanel sessionId={data.id} closed={closed} refresh={refresh} onChanged={afterChange} onGoToStep={(stepId) => {
     // Handle navigation to the requested step
   }} />
-            <ResultsPanel sessionId={data.id} refresh={refresh} />
+            <ResultsPanel sessionId={data.id} refresh={refresh} isReviewer={isReviewer}/>
           </div>
         </details>
           </div>

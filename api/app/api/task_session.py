@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from api.app.core.auth import current_worker
@@ -13,7 +14,7 @@ from api.app.schemas.task_session import (
     TaskSessionRead,
 )
 from api.app.services import pack_assets, tasklist_import_service
-from api.app.services.escalation_service import list_for
+from api.app.services.escalation_service import list_for, list_open, reply
 from api.app.services.evidence_service import get_fields, set_field
 from api.app.services.metrics_service import summarise
 from api.app.services.step_rules import MoveError
@@ -275,3 +276,39 @@ def read_validation(session_id: int, session: Session = Depends(get_session)):
 @router.get("/{session_id}/escalations")
 def read_escalations(session_id: int, session: Session = Depends(get_session)):
     return list_for(session_id, session)
+
+
+class ReviewerReply(BaseModel):
+    response: str
+
+
+def _reviewer_only(worker: Worker) -> None:
+    if worker.role != "reviewer":
+        raise HTTPException(status_code=403, detail="Only a reviewer can do this")
+
+
+@router.get("/escalations/open")
+def read_open_escalations(
+    worker: Worker = Depends(current_worker),
+    session: Session = Depends(get_session),
+):
+    _reviewer_only(worker)
+    return list_open(session)
+
+
+@router.post("/{session_id}/escalations/{escalation_id}/reply")
+def answer_escalation(
+    session_id: int,
+    escalation_id: int,
+    data: ReviewerReply,
+    worker: Worker = Depends(current_worker),
+    session: Session = Depends(get_session),
+):
+    _reviewer_only(worker)
+    try:
+        return reply(session_id, escalation_id, data.response, worker.id, session)
+    except MoveError as error:
+        raise HTTPException(
+            status_code=error.status_code,
+            detail={"code": error.code, "message": error.message, "details": {}},
+        )

@@ -29,7 +29,9 @@ export default function ReviewerDashboard() {
   const all = useLoad<TaskSessionSummary[]>("/task-sessions/");
   const workers = useLoad<Worker[]>("/workers/");
   const packs = useLoad<TaskPackSummary[]>("/task-packs/");
-
+    const questions = useLoad<{ id: number; task_session_id: number; question: string }[]>(
+    "/task-sessions/escalations/open",
+  );
   const workerName = new Map((workers.data ?? []).map((w) => [w.id, w.name]));
   const packTitle = new Map((packs.data ?? []).map((p) => [p.id, p.title]));
   const rows = sessions.data ?? [];
@@ -64,7 +66,18 @@ export default function ReviewerDashboard() {
           </div>
         ))}
       </dl>
-
+      {questions.data && questions.data.length > 0 && (
+        <section className="card space-y-2">
+          <h2 className="text-lg font-semibold">Questions waiting for you</h2>
+          {questions.data.map((item) => (
+            <p key={item.id}>
+              <Link href={`/task/${item.task_session_id}`} className="text-brand underline">
+                ⚑ Task #{item.task_session_id}: {item.question}
+              </Link>
+            </p>
+          ))}
+        </section>
+      )}
       <section aria-labelledby="review-queue-title" className="space-y-3">
       <h2 id="review-queue-title" className="text-lg font-semibold">Review queue</h2>
       <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-2">

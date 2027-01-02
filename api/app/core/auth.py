@@ -3,6 +3,7 @@
 import hashlib
 import hmac
 import os
+import re
 import secrets
 from datetime import UTC, datetime, timedelta
 
@@ -122,7 +123,12 @@ def authorize_request(
         reviewer_write_paths = {
             "/task-packs/load",
         }
-        if request.method != "GET" and path not in reviewer_write_paths:
+        answering = re.fullmatch(r"/task-sessions/\d+/escalations/\d+/reply", path)
+        if (
+            request.method != "GET"
+            and path not in reviewer_write_paths
+            and not answering
+        ):
             raise HTTPException(
                 status_code=403,
                 detail={

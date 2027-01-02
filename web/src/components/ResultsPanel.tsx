@@ -1,7 +1,8 @@
 "use client";
 
 import { useLoad } from "@/lib/use-load";
-
+import { useState } from "react";
+import { api, friendlyError } from "@/lib/api";
 type Validation = {
   summary: { pass: number; fail: number; cannot_evaluate: number };
   rules: {
@@ -44,8 +45,16 @@ const MISSING_KIND: Record<string, string> = {
 };
 
 /** What the pack's rules say about the recorded values, and what is still open. */
-export function ResultsPanel({ sessionId, refresh }: { sessionId: number; refresh: number }) {
-    const questions = useLoad<Escalation[]>(`/task-sessions/${sessionId}/escalations?r=${refresh}`);
+export function ResultsPanel({
+  sessionId,
+  refresh,
+  isReviewer = false,
+}: {
+  sessionId: number;
+  refresh: number;
+  isReviewer?: boolean;
+}) {
+  const questions = useLoad<Escalation[]>(`/task-sessions/${sessionId}/escalations?r=${refresh}`);
   const { data, error } = useLoad<Validation>(`/task-sessions/${sessionId}/validation?r=${refresh}`);
 
   if (error) return <p role="alert" className="text-danger">{error}</p>;
@@ -104,13 +113,41 @@ export function ResultsPanel({ sessionId, refresh }: { sessionId: number; refres
           {questions.data.map((item) => (
             <div key={item.id} className="card space-y-1">
               <p>⚑ {item.question}</p>
-              <p className="text-sm text-muted">
-                {item.response ? `Reviewer's decision: ${item.response}` : "Waiting for a reviewer"}
-              </p>
+              {isReviewer && item.status === "open" && (
+                <ReplyForm sessionId={sessionId} id={item.id} onSent={questions.reload} />
+              )}
             </div>
           ))}
         </>
       )}
     </section>
+  );
+}
+function ReplyForm({ sessionId, id, onSent }: { sessionId: number; id: number; onSent: () => void }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function send(event: React.FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await api.post(`/task-sessions/${sessionId}/escalations/${id}/reply`, { response: text });
+      onSent();
+    } catch (failure) {
+      setError(friendlyError(failure));
+    }
+    setBusy(false);
+  }
+
+  return (
+    <form onSubmit={send} className="space-y-2">
+      <input className="field" aria-label="Your reply" value={text} onChange={(event) => setText(event.target.value)} />
+      <button type="submit" className="btn btn-primary" disabled={busy || !text.trim()}>
+        Send reply
+      </button>
+      {error && <p role="alert" className="text-danger">{error}</p>}
+    </form>
   );
 }
